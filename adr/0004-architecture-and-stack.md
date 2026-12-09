@@ -101,14 +101,20 @@ Both plans allow 6 simultaneous outgoing connections and 128 MB of memory. D1 ca
 - Cron is tested with `--test-scheduled`.
 - The FPL API is reached for real; fixtures are recorded into R2 locally for offline tests.
 
-## Risks to retire first (spike before building features)
+## Risks
 
-- **FPL may block or challenge requests from Cloudflare egress IPs.** Cloud IP ranges are a common
-  target. Spike this: deploy a 10-line Worker that fetches `bootstrap-static` and
-  `entry/{id}/history/` and check for 200s.
-  - Fallback 1: route FPL calls through a small non-Cloudflare fetcher.
-  - Fallback 2: fetch from the user's browser via a different path. Not possible today (no CORS),
-    so the first fallback is the real option.
+- **~~FPL may block or challenge requests from Cloudflare egress IPs~~ — retired 2026-12-10.**
+  - A deployed spike Worker (colo ZAG) fetched `bootstrap-static` (1.8 MB), `event/1/live`,
+    `entry/{id}/history` and `entry/{id}/event/1/picks` for two entries. All returned **200 in
+    25–51 ms**, with no challenge page.
+  - The spike route was then removed, because a public route that fans out to FPL is an abuse vector.
+  - If blocking ever starts, the fallback is to route FPL calls through a small fetcher hosted
+    outside Cloudflare.
+- **Vite plugin version:** we use `@cloudflare/vite-plugin` v1, together with `wrangler.jsonc` and
+  `wrangler deploy`.
+  - v2 (npm `latest` as of 2026-12, flagged prerelease) drops `wrangler.jsonc` in favour of
+    `cloudflare.config.ts` and deploys with the `cf` CLI.
+  - Revisit once v2 is stable.
 - **Ingestion load after the GW38 / season-end rush** is about 2 × known Managers FPL calls. With 10k
   Managers that is 20k calls. Spread it over hours with Queue throttling.
 

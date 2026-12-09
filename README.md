@@ -7,7 +7,21 @@ transfer and chip branches off into "what if I hadn't?". Each branch is simulate
 finished gameweek, so you can see what you'd have scored on any route and which decisions won or lost
 you points. Pick any gameweek range (e.g. GW5–GW9) to judge a single decision.
 
-> Status: design phase. Decisions and research live in [`adr/`](adr/README.md).
+> Status: project skeleton in place: a Worker and SPA deployed to Cloudflare. Decisions
+> and research live in [`adr/`](adr/README.md).
+
+## Local development
+
+```sh
+npm install
+npm run dev      # Worker + SPA locally (Vite HMR + Miniflare); Cloudflare bindings are emulated locally
+npm test         # Vitest (engine unit tests)
+npm run typecheck
+npm run deploy   # build + wrangler deploy (needs wrangler login or CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)
+```
+
+When you run locally, the FPL API is called from your own machine. Deployed, it's called from
+Cloudflare's network, which FPL accepts (verified 2026-12-10).
 
 ## Stack
 
