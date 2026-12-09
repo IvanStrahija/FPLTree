@@ -1,0 +1,48 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.p12
+*.crt
+.npmrc
+secrets/
+
+# --- Cloudflare / Wrangler local state (local D1/R2/KV data, tmp bundles) ---
+.wrangler/
+.mf/
+worker-configuration.d.ts.bak
+
+# --- Recorded FPL data with real managers' personal data (names etc.) ---
+# Commit only anonymised fixtures under test/fixtures/anon/
+fixtures/raw/
+test/fixtures/raw/
+
+# --- Node / build ---
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+.cache/
+
+# --- Logs ---
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# --- Local agent tooling ---
+.opencode/
+.claude/

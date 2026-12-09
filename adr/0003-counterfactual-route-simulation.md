@@ -1,0 +1,167 @@
+---
+status: accepted
+date: 2026-12-10
+---
+
+# 0003 — Counterfactual route simulation rules
+
+## Context
+
+The visualizer's core promise is: "if I had stayed on a different route, how many points would I have?"
+That number is only trustworthy if the rules for building a counterfactual squad and scoring it are
+explicit, deterministic, and match FPL's own rules where they apply. FPL itself only records what
+actually happened, so every alternative route is **simulated** from per-player gameweek data.
+
+Two naive approaches fail:
+
+- **Full binary tree** (every transfer either made or not): ~30–60 transfers per season means
+  2^30+ leaves. Not computable, not readable.
+- **"Swap the two players' points"** (bought player's points vs sold player's points): ignores captaincy,
+  auto-subs, hits, chips and later transfers that depended on that one. Overstates or understates
+  regret badly.
+
+## Decision
+
+### 1. A wide tree: every Decision branches, under both Replay Policies
+
+The owner wants "a lot of branches". The tree is generous, but the binary explosion is avoided.
+
+- The **Actual Route** is the trunk.
+- **Eager first level.** For every Decision (each single transfer, each GW's whole transfer set,
+  and each chip), the engine eagerly computes one Divergent Route **per Replay Policy** (§2). It also
+  computes a Freeze Route from every GW, where the GW1 Freeze Route is the season baseline "never made
+  a transfer".
+  - Cost: about 2×(transfers + transfer GWs + chips) + 38 routes per Manager, roughly 100–200.
+  - Each route is a cheap pure computation (well under 1 ms), so this whole level is fine to compute.
+- **Nested forks on demand.** Any Divergent Route can be forked again by reverting another
+  Decision on it, which builds deeper levels.
+  - Routes are memoised by **(Decision Set, Replay Policy)**, so the same counterfactual reached two
+    ways is computed once.
+  - The UI decides how many branches to *draw* (filters, collapse, top-N by Route Delta). The
+    engine never limits what can be computed.
+
+### 2. Replay Policies: what happens to later real transfers on a Divergent Route
+
+Example: GW5 Salah→Palmer, GW9 Palmer→Saka, GW12 Gabriel→Saliba. Revert GW5.
+
+**Follow-the-slot (default).** The player you kept *stands in* for the player you would have bought.
+Later real transfers are re-mapped through these stand-ins.
+
+- In the example, GW9 becomes **Salah→Saka**, and GW12 happens as normal. The branch rejoins the
+  real squad at GW9, so its Route Delta isolates exactly what the GW5 transfer was worth.
+- The engine keeps a stand-in map `actualPlayer → routePlayer`. When a real transfer sells
+  `actualPlayer`, the route sells `standIn(actualPlayer)` instead.
+- **Rebuy collapses into a no-op.** If the re-mapped transfer would buy a player the route already
+  owns (e.g. a real GW9 Palmer→Salah becomes Salah→Salah), the transfer doesn't happen. The route
+  then saves a free transfer or a hit.
+- **Illegal re-mapped transfers are Skipped Transfers.** A re-mapped transfer can fail on budget
+  (the route's own selling prices, §6) or the 3-per-club limit (`game_settings.squad_team_limit`).
+  It is then skipped and flagged ("would not have been possible"), and the stand-in mapping
+  continues.
+- **Convergence.** When the stand-in map becomes empty, the route has the same Squad as the
+  Actual Route. Points can still differ through bank and free transfers. The UI shows this as the
+  branch merging back into the trunk.
+
+**Freeze.** After the reverted Decision, no further transfers happen on the route. In the example,
+GW9 and GW12 are both dropped. This answers "what if I'd stopped transferring there". Chips still
+play in their real GWs. A Wildcard's transfers are dropped (it becomes a no-op). A Free Hit still
+uses the real Free Hit squad for that one GW, because it never changes the permanent Squad.
+
+Under both policies, chips replay in their real GW unless the chip itself is the reverted
+Decision.
+
+### 2a. Comparison Window
+
+Every comparison is scored over a user-chosen **Comparison Window** `[fromGW, toGW]`, which
+defaults to GW1 → the latest finished GW. Example: GW5–GW9 to judge only the GW5 decision's
+lifetime.
+
+- Routes are always simulated from GW1, so bank, free transfers and selling prices stay correct.
+  The window only changes **which GW points are summed** for Route totals and Route Deltas.
+- Routes whose Decision lies outside the window are hidden by default. A branch that diverged
+  before the window still affects its points inside it, so an option shows those routes too.
+
+### 3. Lineup on a counterfactual squad: slot inheritance
+
+**Input is the manager's chosen Lineup, not FPL's final one.** `entry/{id}/event/{gw}/picks/` returns
+picks *after* auto-subs: the subbed-in player already sits in the XI with `multiplier: 1`, and the
+subbed-out player is on the bench with `multiplier: 0` (verified on a 2026/27 sample). To get the
+chosen Lineup, swap each `automatic_subs[]` pair (`element_in` ↔ `element_out`) back. Captaincy uses
+the `is_captain` / `is_vice_captain` flags, never `multiplier`. Applying auto-subs a second time on
+top of `picks[]` double-counts.
+
+FPL transfers are position-for-position, so when a transfer is reverted the retained player **inherits
+the exact pick slot** of the player who would have been bought: same `position` (1–15, i.e. XI vs bench
+order), same `is_captain` / `is_vice_captain`, same `multiplier`. Every other pick keeps the manager's
+real choices. Under Follow-the-slot, the stand-in keeps that slot in every later GW: same `position`,
+same captaincy flags, for as long as it stands in for the player you actually owned. This keeps the
+counterfactual "your decisions, minus one", rather than inventing new decisions. Hindsight-optimal lineups are a separate **Lens**, not a route (see ADR 0001).
+
+### 4. Scoring a route gameweek
+
+For each route and finished GW:
+
+1. Player GW points = `event/{gw}/live` → `elements[].stats.total_points` (already sums double GWs;
+   a blank GW is 0 with `minutes = 0`).
+2. **Auto-subs** are re-simulated (FPL rules), since a different squad changes them:
+   - a starter who did not play is replaced by the first bench player (bench order `position` 12→15)
+     who did play and keeps a valid formation. "Did not play" comes from the live endpoint's
+     `can_auto_sub_out` / `can_auto_sub_in` flags (seen on 2026/27 data). If they are absent, use
+     `minutes == 0` summed over the GW's fixtures; a player whose fixture was postponed also has 0.
+     A valid formation is:
+     exactly 1 GK, ≥3 DEF, ≥2 MID, ≥1 FWD. The bench GK can only replace the starting GK.
+   - if the captain did not play, the vice-captain gets the captain multiplier; if neither played,
+     nobody does.
+3. Chips: **Bench Boost** → all 15 score, no auto-subs; **Triple Captain** → captain multiplier 3;
+   **Free Hit** → that GW's squad is the Free Hit squad on every route (unless the Free Hit is the
+   reverted decision) and the route's pre-Free-Hit squad is restored next GW; **Wildcard** → reverting a
+   wildcard means "none of that week's transfers happened".
+4. Route GW points = Σ(points × multiplier over the scoring XI) − hits.
+
+### 5. Free transfers and hits are recomputed per route
+
+Reverting a transfer can remove a −4. Each route keeps its own free-transfer bank:
+
+- GW1: unlimited (squad selection). From GW2: +1 FT per GW, capped at
+  `1 + game_settings.max_extra_free_transfers` (currently 5).
+- Wildcard / Free Hit GWs don't consume FTs and the banked FTs are kept.
+- Extra transfers cost 4 points each (verify against `game_config` each season).
+- Season-specific top-ups (e.g. a one-off FT boost announced mid-season) are modelled as a per-season
+  config entry, not hard-coded.
+
+### 6. Prices and selling value
+
+FPL selling price = purchase price + floor(half the rise, in £0.1m units); falls are taken in full
+(`game_settings.transfers_sell_on_fee = 0.5`). Each route tracks the purchase price of every owned
+player. Purchase prices on replayed transfers use the real `element_in_cost`; a retained player's
+value at GW k comes from the per-GW price archive (ADR 0002 §6). GWs that finished before a
+Manager's first visit are backfilled from `element-summary/{id}` → `history[].value`.
+
+### 7. Reconciliation invariant
+
+The simulator run with an empty Decision Set must reproduce `entry/{id}/history` **exactly** for every
+GW. `current[].points` is gross GW points (before hits), `event_transfers_cost` is the hit, and
+`total_points` is the running total net of hits (verified: points 75, cost 4, total rises by 71). Any mismatch is a simulator bug, never "close enough".
+This is the primary regression test.
+
+## Consequences
+
+- Route totals are explainable: every point difference can be traced to a specific swapped player,
+  captaincy inheritance, auto-sub, hit, or skipped transfer — the UI should expose this breakdown.
+- Known approximations (documented in-app): intra-GW price changes between real transfer time and the
+  deadline; Free Hit squads aren't re-optimised for counterfactual budgets; manager decisions after a
+  divergence are assumed unchanged even though in reality they'd have reacted.
+- Season rules drift (2025/26 added defensive contribution points and two sets of chips; FT caps change).
+  Scoring is taken from the API's `total_points`, so we never re-implement the points formula — only
+  squad/lineup/transfer rules, which are parameterised per season.
+
+## Considered options
+
+- **Full binary tree** — rejected (combinatorial explosion, unreadable).
+- **Freeze as the only policy.** Kept as a second policy but not the default, because it mixes "that
+  one transfer" with "all later decisions".
+- **Skip-if-impossible replay** (re-apply later transfers only if the exact sold player is owned).
+  Rejected: in the example above it never buys Saka, so the Route Delta mixes the GW5 decision with
+  an unrelated missed transfer. Follow-the-slot isolates the decision instead.
+- **Re-optimising lineups/captain on counterfactual routes** — rejected for routes (it would credit
+  the route with hindsight the manager never had); offered as a Lens instead.
