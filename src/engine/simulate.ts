@@ -6,6 +6,8 @@
 // B's slot when the transfer is reverted, skipped, frozen or a no-op). Lineups are the Manager's real
 // chosen Lineup of that GW with every player replaced by phi(player): that IS slot inheritance.
 // Freeze is the same machinery with every transfer after the cut dropped.
+// Exception to slot inheritance: the captain fallback (applyCaptainFallback) moves the armband from a
+// stand-in to the real vice-captain.
 
 import { chipDecisionId, transferDecisionId, transferSetDecisionId } from "./decisions";
 import { scoreLineup } from "./scoring";
@@ -71,6 +73,29 @@ function getCtx(snapshot: Snapshot): Ctx {
 /** FPL selling price: keep `sellOnFee` of a rise (rounded down to 0.1m), take falls in full. */
 export function sellingPrice(purchase: Money, current: Money, sellOnFee: number): Money {
   return current > purchase ? purchase + Math.floor((current - purchase) * sellOnFee) : current;
+}
+
+/**
+ * Captain fallback (adr/0003 §3). `mapped` is the Manager's real chosen Lineup with every player
+ * replaced by its Stand-in, so the armband sits on whoever holds the real captain's slot. If the real
+ * captain is not owned on this Route ("you wouldn't captain a player you almost sold"), the real
+ * vice-captain takes the armband and the stand-in becomes vice-captain. If the real vice-captain is
+ * not owned either, the inherited captain stays. Pure: returns `mapped` itself when nothing moves.
+ */
+function applyCaptainFallback(real: Pick[], mapped: Pick[]): { lineup: Pick[]; moved: boolean } {
+  const realCap = real.find((p) => p.isCaptain)?.player;
+  const realVice = real.find((p) => p.isViceCaptain)?.player;
+  if (realCap === undefined || realVice === undefined) return { lineup: mapped, moved: false };
+  const owned = new Set(mapped.map((p) => p.player));
+  if (owned.has(realCap) || !owned.has(realVice)) return { lineup: mapped, moved: false };
+  const standIn = mapped.find((p) => p.isCaptain)?.player;
+  if (standIn === undefined || standIn === realVice) return { lineup: mapped, moved: false };
+  const lineup = mapped.map((p) => ({
+    ...p,
+    isCaptain: p.player === realVice,
+    isViceCaptain: p.player === standIn,
+  }));
+  return { lineup, moved: true };
 }
 
 function cloneState(s: State): State {
@@ -247,6 +272,9 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
   for (const p of st.squad) st.purchase.set(p, priceAt(snapshot, first.gameweek, p, 0));
 
   let ft = 1; // free transfers for the second GW: GW1 squad selection is unlimited, then +1.
+  // The previous GW's real chosen Lineup and its mapping through the Stand-ins (before the captain
+  // fallback), which a reverted Free Hit replays.
+  let lastReal: Pick[] = first.chosenLineup;
   let lastChosen: Pick[] = first.chosenLineup;
   let cumulative = 0;
   let divergesAt: GameweekId | null = null;
@@ -259,6 +287,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
 
     let ftBefore: number;
     let chosen: Pick[];
+    let captainMoved = false;
     let squadForGw: PlayerId[];
     let applied: Transfer[] = [];
     let skipped: TransferResult["skipped"] = [];
@@ -277,7 +306,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
         // Never touches the permanent squad: the real Free Hit squad is used, or, if the chip is the
         // reverted Decision, the route's own squad with its previous GW's Lineup (slots + captaincy).
         if (chipReverted) {
-          chosen = lastChosen;
+          ({ lineup: chosen, moved: captainMoved } = applyCaptainFallback(lastReal, lastChosen));
           squadForGw = [...st.squad];
         } else {
           chosen = mg.chosenLineup;
@@ -317,9 +346,11 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
           ft = Math.min(rules.maxFreeTransfers, Math.max(ftBefore - n, 0) + 1);
         }
 
-        chosen = mg.chosenLineup.map((p) => ({ ...p, player: st.routeOf.get(p.player) ?? p.player }));
+        const mapped = mg.chosenLineup.map((p) => ({ ...p, player: st.routeOf.get(p.player) ?? p.player }));
+        ({ lineup: chosen, moved: captainMoved } = applyCaptainFallback(mg.chosenLineup, mapped));
         squadForGw = [...st.squad];
-        lastChosen = chosen;
+        lastReal = mg.chosenLineup;
+        lastChosen = mapped;
       }
     }
 
@@ -337,6 +368,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
       captain: scored.captain,
       viceCaptain: scored.viceCaptain,
       effectiveCaptain: scored.effectiveCaptain,
+      ...(captainMoved ? { captainMovedToVice: true } : {}),
       transfersApplied: applied,
       transfersSkipped: skipped,
       freeTransfers: ftBefore,

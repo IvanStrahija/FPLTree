@@ -59,26 +59,32 @@ describe("Follow-the-slot (ADR example)", () => {
     expect(gwOf(r, 5).squad).not.toContain(PALMER);
     expect(gwOf(r, 5).standIns).toEqual({ [PALMER]: SALAH });
     expect(gwOf(r, 5).converged).toBe(false);
-    // slot inheritance: Salah takes Palmer's armband
-    expect(gwOf(r, 5).captain).toBe(SALAH);
-    expect(gwOf(r, 5).lineup.find((p) => p.player === SALAH)!.multiplier).toBe(2);
+    // captain fallback: Palmer (captain) isn't owned, so the real vice-captain (14) takes the armband
+    // and Salah, who stands in for Palmer, becomes vice-captain instead of inheriting it
+    expect(gwOf(r, 5).captain).toBe(14);
+    expect(gwOf(r, 5).viceCaptain).toBe(SALAH);
+    expect(gwOf(r, 5).captainMovedToVice).toBe(true);
+    expect(gwOf(r, 5).lineup.find((p) => p.player === SALAH)!.multiplier).toBe(1);
     // GW9: re-mapped transfer
     expect(gwOf(r, 9).transfersApplied).toHaveLength(1);
     expect(gwOf(r, 9).transfersApplied[0]).toMatchObject({ playerOut: SALAH, playerIn: SAKA });
     expect(gwOf(r, 9).converged).toBe(true);
     expect(gwOf(r, 9).standIns).toEqual({});
     expect(gwOf(r, 12).transfersApplied[0]).toMatchObject({ playerOut: GABRIEL, playerIn: SALIBA });
-    // delta isolated to GW5-8: (4 - 7) * 2 (captain) per GW
-    expect(diff(r, actual)).toEqual([0, 0, 0, 0, -6, -6, -6, -6, 0, 0, 0, 0, 0]);
-    expect(r.total - actual.total).toBe(-24);
+    expect(gwOf(r, 9).captainMovedToVice).toBeUndefined();
+    // delta isolated to GW5-8: Palmer 7 x2 (captain) vs Salah 4 + the vice-captain 14 (0 pts) x2
+    expect(diff(r, actual)).toEqual([0, 0, 0, 0, -10, -10, -10, -10, 0, 0, 0, 0, 0]);
+    expect(r.total - actual.total).toBe(-40);
   });
 
-  it("reverting GW9: Palmer stays in Saka's slot and inherits the armband", () => {
+  it("reverting GW9: Palmer stays in Saka's slot but the vice-captain keeps the armband", () => {
     const r = revert(snap, "follow-slot", `t:9:${PALMER}>${SAKA}`);
     expect(gwOf(r, 9).squad).toContain(PALMER);
-    expect(gwOf(r, 9).captain).toBe(PALMER);
+    expect(gwOf(r, 9).captain).toBe(14);
+    expect(gwOf(r, 9).viceCaptain).toBe(PALMER);
     expect(gwOf(r, 9).standIns).toEqual({ [SAKA]: PALMER });
-    expect(diff(r, actual)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2]);
+    // Saka 6 x2 vs Palmer 7 + the vice-captain 14 (0 pts) x2
+    expect(diff(r, actual)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, -5, -5, -5, -5, -5]);
     // GW12 unaffected (Gabriel>Saliba is not touched by the MID stand-in)
     expect(gwOf(r, 12).transfersApplied).toHaveLength(1);
   });
@@ -95,8 +101,8 @@ describe("Follow-the-slot (ADR example)", () => {
     expect(gwOf(r, 12).transfersSkipped.map((s) => s.reason)).toEqual(["frozen"]);
     expect(gwOf(r, 13).squad).toContain(SALAH);
     expect(gwOf(r, 13).squad).toContain(GABRIEL);
-    // GW5-8: -6 each. GW9-13 Salah(captain 4*2) vs Saka (6*2): -4 each, GW12-13 also Gabriel vs Saliba: -2
-    expect(diff(r, actual)).toEqual([0, 0, 0, 0, -6, -6, -6, -6, -4, -4, -4, -6, -6]);
+    // GW5-8: -10 each. GW9-13 Salah (plain, 4) vs Saka (captain, 6*2): -8 each, GW12-13 also Gabriel vs Saliba: -2
+    expect(diff(r, actual)).toEqual([0, 0, 0, 0, -10, -10, -10, -10, -8, -8, -8, -10, -10]);
   });
 
   it("Freeze from GW1 is the season baseline", () => {
@@ -107,7 +113,7 @@ describe("Follow-the-slot (ADR example)", () => {
 
   it("Comparison Window sums only the chosen GWs", () => {
     const r = revert(snap, "follow-slot", `t:5:${SALAH}>${PALMER}`);
-    expect(windowTotal(r, { from: 5, to: 8 }) - windowTotal(actual, { from: 5, to: 8 })).toBe(-24);
+    expect(windowTotal(r, { from: 5, to: 8 }) - windowTotal(actual, { from: 5, to: 8 })).toBe(-40);
     expect(windowTotal(r, { from: 9, to: 13 }) - windowTotal(actual, { from: 9, to: 13 })).toBe(0);
     expect(windowTotal(r, { from: 1, to: 13 })).toBe(r.total);
     expect(windowTotal(actual, { from: 3, to: 3 })).toBe(actual.gameweeks[2].netPoints);
@@ -343,6 +349,142 @@ describe("chips on routes", () => {
     expect(gwOf(r, 4).squad).toEqual(gwOf(actual, 4).squad);
     expect(gwOf(r, 4).converged).toBe(true);
     expect(r.divergesAt).toBe(3);
+  });
+});
+
+// ---- Captain fallback (ADR 0003 §3): "you wouldn't captain a player you almost sold" ----
+describe("captain fallback", () => {
+  // Default Lineup: FWD 13 (slot 10) and FWD 14 (slot 11). GW2: sold A=13 for B=116, captained B, vice 14.
+  const A = 13;
+  const B = 116;
+  const VC = 14;
+  const T_AB = `t:2:${A}>${B}`;
+  const base = (over: Partial<GwSpec> = {}): Snapshot =>
+    makeSnapshot({
+      gws: [
+        { gw: 1 },
+        { gw: 2, transfers: [{ out: A, in: B }], captain: B, vice: VC, pts: { [A]: 3, [B]: 8, [VC]: 5 }, ...over },
+        { gw: 3 },
+      ],
+    });
+  const capOf = (r: Route, gw: number) => gwOf(r, gw).lineup.find((p) => p.multiplier > 1)?.player;
+
+  it("the Actual Route keeps the real armband and never flags a move", () => {
+    const actual = simulate(base(), ACTUAL);
+    expect(gwOf(actual, 2).captain).toBe(B);
+    expect(gwOf(actual, 2).viceCaptain).toBe(VC);
+    expect(actual.gameweeks.some((g) => g.captainMovedToVice)).toBe(false);
+  });
+
+  it("sold A for B and captained B: reverting gives the armband to the VC and makes A the VC", () => {
+    const snap = base();
+    const r = revert(snap, "follow-slot", T_AB);
+    const g2 = gwOf(r, 2);
+    expect(g2.standIns).toEqual({ [B]: A });
+    expect(g2.captain).toBe(VC);
+    expect(g2.viceCaptain).toBe(A);
+    expect(g2.effectiveCaptain).toBe(VC);
+    expect(g2.captainMovedToVice).toBe(true);
+    // actual: B 8 x2 + VC 5 = 21; route: VC 5 x2 + A 3 = 13
+    expect(g2.grossPoints).toBe(13);
+    expect(gwOf(simulate(snap, ACTUAL), 2).grossPoints).toBe(21);
+    // GW3 the real captain B is still not owned (A stands in): same fallback every GW of the divergence
+    expect(gwOf(r, 3).captain).toBe(VC);
+    expect(gwOf(r, 3).captainMovedToVice).toBe(true);
+    // the flags are the only thing the fallback touches: slots are inherited
+    expect(g2.lineup.find((p) => p.player === A)!.chosenSlot).toBe(10);
+    expect(g2.lineup.find((p) => p.player === VC)!.chosenSlot).toBe(11);
+  });
+
+  it("Triple Captain goes to the new captain", () => {
+    const snap = base({ chip: "3xc" });
+    const r = revert(snap, "follow-slot", T_AB);
+    expect(gwOf(r, 2).chip).toBe("3xc");
+    expect(gwOf(r, 2).captainMovedToVice).toBe(true);
+    // VC 5 x3 + A 3 = 18
+    expect(gwOf(r, 2).lineup.find((p) => p.player === VC)!.multiplier).toBe(3);
+    expect(gwOf(r, 2).grossPoints).toBe(18);
+    expect(gwOf(simulate(snap, ACTUAL), 2).grossPoints).toBe(8 * 3 + 5);
+  });
+
+  it("if the real VC is also replaced by a stand-in, the inherited captain stays", () => {
+    const snap = makeSnapshot({
+      gws: [
+        { gw: 1 },
+        { gw: 2, transfers: [{ out: A, in: B }, { out: VC, in: 117 }], captain: B, vice: 117, pts: { [A]: 3, [B]: 8, [VC]: 5, 117: 6 } },
+      ],
+    });
+    const r = revert(snap, "follow-slot", "ts:2");
+    expect(gwOf(r, 2).standIns).toEqual({ [B]: A, 117: VC });
+    expect(gwOf(r, 2).captain).toBe(A);
+    expect(gwOf(r, 2).viceCaptain).toBe(VC);
+    expect(gwOf(r, 2).captainMovedToVice).toBeUndefined();
+    expect(gwOf(r, 2).grossPoints).toBe(3 * 2 + 5);
+  });
+
+  it("only the captain's transfer reverted: the bought VC takes the armband; only the VC's: inherited", () => {
+    const snap = makeSnapshot({
+      gws: [
+        { gw: 1 },
+        { gw: 2, transfers: [{ out: A, in: B }, { out: VC, in: 117 }], captain: B, vice: 117, pts: { [A]: 3, [B]: 8, [VC]: 5, 117: 6 } },
+      ],
+    });
+    const captainReverted = gwOf(revert(snap, "follow-slot", T_AB), 2);
+    expect(captainReverted.captain).toBe(117);
+    expect(captainReverted.viceCaptain).toBe(A);
+    expect(captainReverted.captainMovedToVice).toBe(true);
+    // The real captain is owned: the vice-captain flag alone stays inherited.
+    const viceReverted = gwOf(revert(snap, "follow-slot", `t:2:${VC}>117`), 2);
+    expect(viceReverted.captain).toBe(B);
+    expect(viceReverted.viceCaptain).toBe(VC);
+    expect(viceReverted.captainMovedToVice).toBeUndefined();
+  });
+
+  it("if the fallback captain didn't play, the VC (now A) takes over", () => {
+    const r = revert(base({ mins: { [VC]: 0 } }), "follow-slot", T_AB);
+    const g2 = gwOf(r, 2);
+    expect(g2.captain).toBe(VC);
+    expect(g2.viceCaptain).toBe(A);
+    expect(g2.effectiveCaptain).toBe(A);
+    expect(g2.grossPoints).toBe(3 * 2); // VC (0 min) scores nothing, A doubled
+  });
+
+  it("applies to Freeze routes too", () => {
+    const r = simulate(base(), { reverted: [], policy: "freeze", freezeFrom: 2 });
+    expect(gwOf(r, 2).transfersSkipped.map((s) => s.reason)).toEqual(["frozen"]);
+    expect(gwOf(r, 2).captain).toBe(VC);
+    expect(gwOf(r, 2).viceCaptain).toBe(A);
+    expect(gwOf(r, 2).captainMovedToVice).toBe(true);
+    expect(capOf(r, 3)).toBe(VC);
+  });
+
+  describe("reverted Free Hit", () => {
+    const FH_SQUAD = [121, 111, 112, 113, 114, 101, 102, 103, 104, B, 117, 122, 115, 105, 118];
+    const snap = makeSnapshot({
+      gws: [
+        { gw: 1 },
+        { gw: 2, transfers: [{ out: A, in: B }], captain: B, vice: VC },
+        { gw: 3, chip: "freehit", lineup: FH_SQUAD, captain: B, vice: 117, pts: { [B]: 10, [A]: 4, [VC]: 6 } },
+        { gw: 4, captain: B, vice: VC },
+      ],
+    });
+
+    it("replays the previous GW's lineup through the stand-ins, with the fallback applied", () => {
+      const r = revert(snap, "follow-slot", T_AB, "c:3:freehit");
+      expect(gwOf(r, 3).chip).toBeNull();
+      expect(gwOf(r, 3).captain).toBe(VC);
+      expect(gwOf(r, 3).viceCaptain).toBe(A);
+      expect(gwOf(r, 3).captainMovedToVice).toBe(true);
+      expect(gwOf(r, 3).grossPoints).toBe(6 * 2 + 4);
+      expect(gwOf(r, 4).captainMovedToVice).toBe(true);
+    });
+
+    it("a real (non-reverted) Free Hit GW is untouched", () => {
+      const r = revert(snap, "follow-slot", T_AB);
+      expect(gwOf(r, 3).chip).toBe("freehit");
+      expect(gwOf(r, 3).captain).toBe(B);
+      expect(gwOf(r, 3).captainMovedToVice).toBeUndefined();
+    });
   });
 });
 

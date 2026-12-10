@@ -249,6 +249,9 @@ export function GwDetail({ view }: { view: TreeView }) {
             )}
           </p>
           {captainNote && <p className="gw__note">{captainNote}</p>}
+          {rg.captainMovedToVice && (
+            <p className="gw__note">Armband moved to your vice-captain. You wouldn&apos;t have captained a player you almost sold.</p>
+          )}
           {rg.chip && <p className="muted">{CHIP_SHORT[rg.chip]}: {CHIP_LABEL[rg.chip]} played this week.</p>}
         </section>
 

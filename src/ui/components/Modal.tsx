@@ -9,13 +9,15 @@ interface Props {
   titleId: string;
   onClose: () => void;
   children: ReactNode;
+  /** A wider box (the share card preview). */
+  wide?: boolean;
 }
 
 /**
  * An accessible modal: Esc and a click on the backdrop close it, Tab stays inside it, and focus goes back
  * to whatever opened it. Rendered in a portal so a transformed ancestor (the canvas) can't clip it.
  */
-export function Modal({ title, titleId, onClose, children }: Props) {
+export function Modal({ title, titleId, onClose, children, wide }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -54,7 +56,7 @@ export function Modal({ title, titleId, onClose, children }: Props) {
 
   return createPortal(
     <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} className="modal__box" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div ref={box} className={`modal__box${wide ? " modal__box--wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="modal__head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal__close iconbtn" onClick={onClose} aria-label={`Close ${title}`}>

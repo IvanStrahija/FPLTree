@@ -99,10 +99,34 @@ top of `picks[]` double-counts.
 
 FPL transfers are position-for-position, so when a transfer is reverted the retained player **inherits
 the exact pick slot** of the player who would have been bought: same `position` (1–15, i.e. XI vs bench
-order), same `is_captain` / `is_vice_captain`, same `multiplier`. Every other pick keeps the manager's
-real choices. Under Follow-the-slot, the stand-in keeps that slot in every later GW: same `position`,
-same captaincy flags, for as long as it stands in for the player you actually owned. This keeps the
+order), same `multiplier`, and the same `is_vice_captain` flag. Every other pick keeps the manager's
+real choices. Under Follow-the-slot, the stand-in keeps that slot in every later GW: same `position`
+and same vice-captain flag, for as long as it stands in for the player you actually owned. This keeps the
 counterfactual "your decisions, minus one", rather than inventing new decisions. Hindsight-optimal lineups are a separate **Lens**, not a route (see ADR 0001).
+
+**Exception: the captain fallback (the armband does not follow the slot).** Slot inheritance used to
+pass the armband on too. Reddit feedback (r/FantasyPL, 2026-12-10): *"I sold A for B and captained B. My
+branch shouldn't make A captain, since I wouldn't have captained a player I almost sold."* So on any
+route GW where the Manager's real captain (`chosenLineup` `is_captain`) is **not in the route's owned
+squad** (a stand-in holds his slot):
+
+- the Manager's real vice-captain becomes captain, and the stand-in becomes vice-captain (the two
+  swap captaincy flags);
+- if the real vice-captain is **also** not owned (replaced by a stand-in), the inherited captain stays.
+  This is rare, and the engine does not invent a third choice;
+- if the real captain *is* owned, nothing moves, and a vice-captain flag held by a stand-in stays
+  inherited;
+- the ordinary vice-captain takeover when the captain doesn't play (§4) still applies **after** the
+  swap, so if the fallback captain didn't play, the new vice-captain (the stand-in) takes the
+  armband; Triple Captain multiplies the new captain;
+- it applies to every route GW, whether a stand-in comes from a reverted transfer, a Follow-the-slot
+  re-mapping or a Freeze, and to a **reverted Free Hit** GW that replays the previous GW's Lineup
+  through the stand-ins. A real (non-reverted) Free Hit squad is never touched, nor is the Actual
+  Route (it has no stand-ins, so reconciliation is unchanged);
+- the engine flags every GW where the swap happened with `RouteGameweek.captainMovedToVice`.
+
+This is still "your decisions, minus one": the vice-captain was the Manager's own second choice for
+the armband.
 
 ### 4. Scoring a route gameweek
 
@@ -172,8 +196,11 @@ The same check passes on a Snapshot built by the deployed ingestion path.
   consumed.
 - **Stand-ins as a bijection.** The stand-in map is a bijection from the actual Squad to the route
   Squad. A route's Lineup is the Manager's real chosen Lineup of that GW with each player mapped
-  through it, so slot inheritance includes captaincy. Freeze uses the same machinery, with every later
-  transfer skipped (reason `frozen`).
+  through it, so slot inheritance covers position, multiplier and the vice-captain flag. The captain
+  flag is the exception: after the mapping, `applyCaptainFallback` (src/engine/simulate.ts) moves the
+  armband to the real vice-captain when the real captain isn't owned (§3). A reverted Free Hit
+  replays the previous GW's *unswapped* mapped Lineup and applies the fallback to it, the same as any
+  other GW. Freeze uses the same machinery, with every later transfer skipped (reason `frozen`).
 - **Transfers are validated as a set.** A GW's re-mapped transfers are first validated together, as
   FPL does. Only if the set is infeasible are they applied one by one, skipping on `budget` or
   `club-limit`.
@@ -181,7 +208,11 @@ The same check passes on a Snapshot built by the deployed ingestion path.
     `already-owned`, which saves the free transfer.
   - Transfers belonging to the reverted Decision are dropped silently.
 - **Effective captain.** The captain multiplier goes to the captain if they're in the scoring XI,
-  otherwise to the vice-captain if they're in the scoring XI, otherwise to nobody.
+  otherwise to the vice-captain if they're in the scoring XI, otherwise to nobody. This runs on the
+  Lineup *after* the captain fallback.
+- **Captain fallback, effect on the demo (Manager A, GW1–14).** The Actual Route is unchanged (913).
+  Of the 38 first-level branches, 11 moved, all upward by 2–12 points: the GW4 transfer family
+  (+12, in 3 GWs) and the GW11/GW12 transfers (+2, in 1 GW).
   `ScoredPick.slot` is the **final** slot after auto-subs.
 - **Auto-sub flags.** `can_auto_sub_out` equals `minutes == 0` and `can_auto_sub_in` equals
   `minutes > 0` in all 9,267 live rows checked. The flags are preferred, with minutes as the fallback.

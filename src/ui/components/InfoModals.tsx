@@ -29,7 +29,8 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
       <p>The trunk is what you actually did. Each branch undoes one decision and replays the rest of your season with real FPL points.</p>
       <ul className="modal__list">
         <li>
-          <strong>The player you kept takes the new player&apos;s place</strong>, armband included.
+          <strong>The player you kept takes the new player&apos;s place.</strong> If you&apos;d captained the new player, the armband goes to your
+          vice-captain instead, since you wouldn&apos;t have captained someone you almost sold.
         </li>
         <li>
           <strong>Your later transfers still happen where they could.</strong> If one becomes impossible (not enough money, or a 4th player from
