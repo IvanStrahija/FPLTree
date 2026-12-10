@@ -194,6 +194,12 @@ export interface RouteGameweek {
   viceCaptain: PlayerId | null;
   /** Who actually got the captain multiplier (vice-captain if the captain didn't play). */
   effectiveCaptain: PlayerId | null;
+  /**
+   * Captain fallback (adr/0003 §3): the Manager's real captain isn't owned on this Route this GW (a
+   * stand-in holds his slot), so the armband went to the real vice-captain instead of the stand-in.
+   * Undefined/false on the Actual Route.
+   */
+  captainMovedToVice?: boolean;
   transfersApplied: Transfer[];
   transfersSkipped: { transfer: Transfer; reason: SkipReason }[];
   /** Free transfers available before this GW's transfers. */
