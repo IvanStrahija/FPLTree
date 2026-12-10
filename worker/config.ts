@@ -30,7 +30,7 @@ export const MAX_FPL_BODY_BYTES = 5 * 1024 * 1024;
  * small payloads) a JSON.parse, so we keep chunks small and re-enqueue the remainder. R2/D1/Queue
  * calls count against the separate "internal" allowance (1,000 on Free).
  */
-export const FETCH_BUDGET = 4; // measured 2026-12-10: 8 fetches peaked at 19 ms CPU on Free
+export const FETCH_BUDGET = 3; // 4 fetches: 20% of queue runs measured 11-18 ms CPU on Free at launch (10 Dec); 8 peaked at 19 ms
 
 /** Parallel FPL requests inside one invocation (platform cap is 6; we stay polite). */
 export const FETCH_CONCURRENCY = 4;
