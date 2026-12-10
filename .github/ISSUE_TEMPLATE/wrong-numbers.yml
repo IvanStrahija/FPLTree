@@ -1,0 +1,34 @@
+name: Numbers look wrong
+description: A total, a gameweek score or a what-if branch doesn't match what you expected.
+title: "[Numbers] "
+labels: ["bug", "numbers"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The "actual" route should match your official FPL history **exactly**. If it doesn't, that's a bug we really want to fix.
+        What-if branches are simulations. Read "How the what-ifs work" on the site first. Branches overlap and can't be added together.
+  - type: input
+    id: team
+    attributes:
+      label: FPL team ID (optional, but it makes this much easier to fix)
+      placeholder: "1234567"
+  - type: input
+    id: gw
+    attributes:
+      label: Gameweek(s)
+      placeholder: "e.g. GW7"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What FPLTree shows vs what you expected
+      placeholder: "FPLTree says 62 for GW7 on my actual route; FPL says 58 (I took a -4)."
+    validations:
+      required: true
+  - type: textarea
+    id: shot
+    attributes:
+      label: Screenshot (optional)
+      description: Drag an image here.

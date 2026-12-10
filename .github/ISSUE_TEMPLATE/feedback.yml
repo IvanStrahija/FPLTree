@@ -1,0 +1,35 @@
+name: Feedback / idea
+description: Tell us what was confusing, what you liked, or what you'd add.
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying FPLTree! It's a work in progress, so every bit of feedback helps.
+        **Please don't post anything private.** Your FPL team ID is fine to share if you're happy to, since FPL data is public.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Story view (pitch cards and branches)
+        - Analyst view (chart, decision list, gameweek range)
+        - Gameweek detail panel
+        - Loading / collecting my season
+        - Mobile
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+      placeholder: "e.g. I couldn't tell which branch the line belonged to when..."
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser (optional)
+      placeholder: "e.g. iPhone 15 Safari, or Windows Chrome"

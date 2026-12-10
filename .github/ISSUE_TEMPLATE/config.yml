@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try FPLTree
+    url: https://fpltree.fplhindsight.workers.dev
+    about: The live app (beta). There's a demo season if you don't want to enter your team ID.
