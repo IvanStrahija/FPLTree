@@ -11,11 +11,18 @@ export function BrandMark({ onClick }: { onClick?: () => void }) {
       </span>
     </>
   );
-  return onClick ? (
-    <button type="button" className="brand brand--button" onClick={onClick} aria-label="FPLTree, back to start">
-      {inner}
-    </button>
-  ) : (
-    <span className="brand">{inner}</span>
+  return (
+    <>
+      {onClick ? (
+        <button type="button" className="brand brand--button" onClick={onClick} aria-label="FPLTree, back to start">
+          {inner}
+        </button>
+      ) : (
+        <span className="brand">{inner}</span>
+      )}
+      <span className="beta" title="FPLTree is in beta">
+        Beta
+      </span>
+    </>
   );
 }

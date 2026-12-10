@@ -34,6 +34,14 @@ stores FPL Manager data, which includes real people's names.
 4. **Commits use the GitHub noreply email** (`7453302+IvanStrahija@users.noreply.github.com`), so no
    personal email address ends up in public history.
 
+5. **`main` is protected by a GitHub ruleset**, "Protect main" (added 2026-12-10).
+   - `main` can't be deleted or force-pushed.
+   - Every change lands through a pull request.
+   - The `gitleaks` secret-scan check must pass before a merge.
+   - No approvals are required, since this is a solo project, and there is no bypass list.
+   - Workflow: work on a branch, push, run `gh pr create --fill`, wait for the check, then
+     `gh pr merge --squash --delete-branch`.
+
 ## Consequences
 
 - New contributors copy `.dev.vars.example` to `.dev.vars` to run locally.

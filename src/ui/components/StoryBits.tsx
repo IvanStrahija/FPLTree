@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { TreeData } from "../model";
 import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
+import { hasKnockOns, laterSummary } from "../lib/knockons";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
 
@@ -57,20 +58,48 @@ export function StoryBubble({ bubble, branch }: { bubble: Bubble; branch?: boole
   );
 }
 
+/** "Also blocked: ..." lines, in plain words. `short` leaves the later ones as a count. */
+function Blocked({ b, inline }: { b: BranchLayout; inline?: boolean }) {
+  const k = b.node.blocked;
+  if (!hasKnockOns(k)) return null;
+  const later = laterSummary(k);
+  if (inline) {
+    return (
+      <span className="bl__blocked">
+        <b>Also blocked:</b> {k.atFork.map((x) => x.text).join(" \u00B7 ")}
+        {k.atFork.length > 0 && later ? " \u00B7 " : ""}
+        {later}
+      </span>
+    );
+  }
+  return (
+    <span className="gc__blocked">
+      {k.atFork.length > 0 && <b>Also blocked</b>}
+      {k.atFork.slice(0, 3).map((x) => (
+        <span key={`${x.gw}${x.out}${x.in}`} className="gc__skip" title={x.text}>
+          {x.out} &rarr; {x.in} <i>{x.why}</i>
+        </span>
+      ))}
+      {later && <em>{later}</em>}
+    </span>
+  );
+}
+
 /** A collapsed branch: its question and where it would have ended, by the latest GW. */
-export function GhostCard({ b, data, hovered, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
+export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
   const tone = toneOf(b.delta);
   const { x, y, w, h } = b.ghost;
   return (
     <button
       type="button"
-      className={`gc gc--${tone}${b.depth > 0 ? " gc--nested" : ""}${hovered ? " is-hover" : ""}`}
+      className={`gc gc--${tone}${b.depth > 0 ? " gc--nested" : ""}${hovered ? " is-hover" : ""}${dim ? " is-dim" : ""}`}
       style={{ left: x, top: y, width: w, height: h }}
       onClick={onToggle}
       onPointerEnter={() => onHover(true)}
       onPointerLeave={() => onHover(false)}
       aria-label={`${b.node.label}: ${fmtDelta(b.delta)} points ${b.depth > 0 ? "vs this branch" : `by GW${data.latestGw}`}. Show the route`}
     >
+      {b.node.from && <span className="gc__from">from: {b.node.from}</span>}
       <span className="gc__q">{b.node.label}</span>
       <span className="gc__delta">
         <i aria-hidden>{toneGlyph(tone)}</i>{" "}
@@ -87,6 +116,7 @@ export function GhostCard({ b, data, hovered, onToggle, onHover }: { b: BranchLa
           </>
         )}
       </span>
+      <Blocked b={b} />
       <span className="gc__go" aria-hidden>
         See the route &rsaquo;
       </span>
@@ -95,36 +125,53 @@ export function GhostCard({ b, data, hovered, onToggle, onHover }: { b: BranchLa
 }
 
 /** Title strip above an expanded branch row. */
-export function BranchLabel({ b, data, onToggle, onHover }: { b: BranchLayout; data: TreeData; onToggle: () => void; onHover: (on: boolean) => void }) {
+export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
   const tone = toneOf(b.delta);
   return (
-    <div className={`bl bl--${tone}`} style={{ left: b.label.x, top: b.label.y }} onPointerEnter={() => onHover(true)} onPointerLeave={() => onHover(false)}>
-      <b>{b.node.label}</b>
-      <span className={`delta delta--${tone}`}>
-        {toneGlyph(tone)} {b.depth > 0 ? `${fmtDelta(b.delta)} vs this branch` : `${fmtDelta(b.delta)} pts by GW${data.latestGw}`}
-      </span>
-      {b.depth > 0 && <small className="bl__season">{fmtDelta(b.deltaSeason)} vs your season</small>}
-      <small>Highlighted players differ from yours</small>
-      <button type="button" onClick={onToggle} aria-label="Collapse this branch">
-        Collapse &times;
-      </button>
+    <div
+      className={`bl bl--${tone}${dim ? " is-dim" : ""}`}
+      style={{ left: b.label.x, top: b.label.y, height: b.label.h }}
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
+    >
+      <div className="bl__top">
+        {b.node.from && <span className="bl__from">from: {b.node.from}</span>}
+        <b>{b.node.label}</b>
+        <span className={`delta delta--${tone}`}>
+          {toneGlyph(tone)} {b.depth > 0 ? `${fmtDelta(b.delta)} vs this branch` : `${fmtDelta(b.delta)} pts by GW${data.latestGw}`}
+        </span>
+        {b.depth > 0 && <small className="bl__season">{fmtDelta(b.deltaSeason)} vs your season</small>}
+        <button type="button" onClick={onToggle} aria-label="Collapse this branch">
+          Collapse &times;
+        </button>
+      </div>
+      <Blocked b={b} inline />
     </div>
   );
 }
 
-export function MergePill({ x, y, gw, tone }: { x: number; y: number; gw: number; tone: string }) {
+export function OverlapNoteView({ x, y, count }: { x: number; y: number; count: number }) {
   return (
-    <div className={`mp mp--${tone}`} style={{ left: x, top: y }}>
+    <p className="on" style={{ left: x, top: y }}>
+      {count} what-ifs from here overlap. Each one is a separate what-if, so don&rsquo;t add them up.
+    </p>
+  );
+}
+
+export function MergePill({ x, y, gw, tone, dim }: { x: number; y: number; gw: number; tone: string; dim?: boolean }) {
+  return (
+    <div className={`mp mp--${tone}${dim ? " is-dim" : ""}`} style={{ left: x, top: y }}>
       GW{gw} &middot; back on your squad
     </div>
   );
 }
 
-export function EndTag({ x, y, b, data }: { x: number; y: number; b: BranchLayout; data: TreeData }) {
+export function EndTag({ x, y, b, data, dim }: { x: number; y: number; b: BranchLayout; data: TreeData; dim?: boolean }) {
   const tone = toneOf(b.delta);
+  const rejoin = b.endTag?.rejoinGw;
   return (
-    <div className={`et et--${tone}`} style={{ left: x, top: y }}>
-      <span>ends GW{data.latestGw}</span>
+    <div className={`et et--${tone}${dim ? " is-dim" : ""}`} style={{ left: x, top: y }}>
+      <span>{rejoin ? `back on ${b.depth > 0 ? "its parent" : "your squad"} at GW${rejoin}` : `ends GW${data.latestGw}`}</span>
       <b>{fmtNum(b.total)} pts</b>
       <em className={`delta delta--${tone}`}>
         {toneGlyph(tone)} {fmtDelta(b.delta)}

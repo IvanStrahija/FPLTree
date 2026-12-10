@@ -16,6 +16,21 @@ export class BuildError extends Error {
   }
 }
 
+const RELOAD_KEY = "fpltree:reloaded-for-new-version-at";
+
+/** Reloads the page at most once a minute (guarded via sessionStorage, so it can't loop). */
+function reloadOnceForNewVersion(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false; // storage blocked: fall back to the normal error screen
+  }
+  location.reload();
+  return true;
+}
+
 export function buildInWorker(managerId: number, signal: AbortSignal): Promise<EngineResult> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
@@ -36,6 +51,9 @@ export function buildInWorker(managerId: number, signal: AbortSignal): Promise<E
     };
     worker.onerror = (e) => {
       done();
+      // Most likely cause: a deploy happened while this tab was open, so the old, content-hashed
+      // worker chunk this page points at no longer exists (404). Reload once to pick up the new build.
+      if (reloadOnceForNewVersion()) return;
       reject(new Error(e.message || "Engine worker failed"));
     };
     worker.postMessage({ managerId });

@@ -1,0 +1,3 @@
+# False positive: Cloudflare Web Analytics beacon token in index.html. It is a public site identifier
+# (served in every page's HTML by design), not a credential. Reviewed 2026-12-10.
+d18e316d64945fdf685055d46741defb90c4a138:index.html:generic-api-key:16

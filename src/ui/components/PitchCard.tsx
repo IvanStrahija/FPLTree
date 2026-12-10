@@ -5,6 +5,7 @@ import type { TreeData } from "../model";
 import { CHIP_LABEL, fmtNum } from "../lib/format";
 import { segmentHits, segmentPoints } from "../lib/segments";
 import type { Segment } from "../lib/segments";
+import { BASE_H, BASE_W } from "../lib/canvasLayout";
 import { Shirt } from "./Shirt";
 
 const ROWS: Position[] = ["GKP", "DEF", "MID", "FWD"];
@@ -18,6 +19,11 @@ interface Props {
   missedChip?: ChipName | null;
   isOpen: boolean;
   root?: boolean;
+  /** 1.2 on the trunk (the path you took), 0.9 on branches. */
+  scale: number;
+  /** Not on the highlighted path: faded. */
+  dim?: boolean;
+  branch?: boolean;
   x: number;
   y: number;
   onOpen: () => void;
@@ -42,7 +48,7 @@ function Tile({ pick, data, points, mult, captain, vice, isNew }: { pick: Scored
 }
 
 /** An FPL-style pitch: GK at the top, then DEF, MID, FWD, with the bench underneath. */
-export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChip, isOpen, root, x, y, onOpen }: Props) {
+export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChip, isOpen, root, scale, dim, branch, x, y, onOpen }: Props) {
   const first = seg.gws[0];
   const single = seg.gws.length === 1;
   const sorted = [...first.lineup].sort((a, b) => a.chosenSlot - b.chosenSlot);
@@ -75,14 +81,15 @@ export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChi
 
   return (
     <article
-      className={`pc${isOpen ? " is-open" : ""}${root ? " pc--root" : ""}`}
-      style={{ left: x, top: y }}
+      className={`pc${isOpen ? " is-open" : ""}${root ? " pc--root" : ""}${branch ? " pc--branch" : " pc--trunk"}${dim ? " is-dim" : ""}`}
+      style={{ left: x, top: y, width: BASE_W * scale, height: BASE_H * scale, ["--s" as string]: scale }}
       role="button"
       tabIndex={0}
       aria-label={`${gwLabel} squad, ${total} points. Open details`}
       onClick={onOpen}
       onKeyDown={onKey}
     >
+      <div className="pc__in">
       <header className="pc__head">
         <div className="pc__title">
           <h3>
@@ -113,6 +120,7 @@ export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChi
       <div className="pc__bench">
         <span>Bench</span>
         <ul className="pc__row">{bench.map(tile)}</ul>
+      </div>
       </div>
     </article>
   );

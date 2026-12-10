@@ -3,6 +3,9 @@ import type { FormEvent } from "react";
 import { parseTeamId } from "../hooks/useTeamParam";
 import { BrandMark } from "./BrandMark";
 import { HeroTree } from "./HeroTree";
+import { useInfo } from "./InfoModals";
+import { SiteNav } from "./SiteNav";
+import { FEEDBACK_URL } from "../lib/siteInfo";
 
 interface Props {
   initial?: string;
@@ -14,6 +17,7 @@ interface Props {
 export function Landing({ initial = "", notice = null, onSubmit }: Props) {
   const [value, setValue] = useState(initial);
   const [touched, setTouched] = useState(false);
+  const info = useInfo();
   const inputId = useId();
   const hintId = useId();
   const id = parseTeamId(value);
@@ -34,9 +38,12 @@ export function Landing({ initial = "", notice = null, onSubmit }: Props) {
     <div className="landing">
       <header className="landing__top">
         <BrandMark />
-        <a className="landing__link" href="?demo=1">
-          See a demo season
-        </a>
+        <div className="landing__nav">
+          <a className="landing__link" href="?demo=1">
+            See a demo season
+          </a>
+          <SiteNav />
+        </div>
       </header>
 
       <main className="landing__main">
@@ -76,6 +83,12 @@ export function Landing({ initial = "", notice = null, onSubmit }: Props) {
             <p id={hintId} className={`idform__msg${error || notice ? " is-error" : ""}`} role={error || notice ? "alert" : undefined}>
               {error ?? notice ?? "We only read public FPL data. No login, no password."}
             </p>
+            <p className="idform__beta">Beta: this season only, finished gameweeks only. The first load collects your season from FPL and takes 1–3 minutes.</p>
+            <p className="idform__how">
+              <button type="button" className="linklike" onClick={() => info("how")}>
+                How it works
+              </button>
+            </p>
           </form>
 
           <details className="whereid">
@@ -104,7 +117,7 @@ export function Landing({ initial = "", notice = null, onSubmit }: Props) {
           <span className="step__n">2</span>
           <h2>The branches</h2>
           <p>
-            Skip one transfer or chip and replay the rest two ways: <em>Follow-the-slot</em> or <em>Freeze</em>.
+            Undo one transfer or chip and replay the rest of your season with real FPL points.
           </p>
         </article>
         <article>
@@ -113,6 +126,15 @@ export function Landing({ initial = "", notice = null, onSubmit }: Props) {
           <p>Every branch ends with its total and its gap to your actual points. Pick any window of gameweeks.</p>
         </article>
       </section>
+
+      <footer className="landing__foot">
+        <button type="button" className="linklike" onClick={() => info("privacy")}>
+          Privacy
+        </button>
+        <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">
+          Feedback
+        </a>
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Demo TreeSource: real 2026/27 data for an anonymised Manager, run through the real pipeline
 // (bundle -> buildSnapshot -> buildTree/listDecisions -> TreeData) on the main thread.
 // Special team IDs exist only to reach the loading / error / empty states:
+//   429 at capacity (the daily new-team limit)
 //   1 empty tree, 202 "collecting" progress, 404 not found, 500 server error, 503 network error.
 
 import { buildTree, listDecisions } from "../../engine";
@@ -37,6 +38,7 @@ export const demoTreeSource: TreeSource = {
   async load(managerId: number, { signal, onPhase }: LoadOptions): Promise<TreeData> {
     onPhase({ phase: "checking" });
     await wait(350, signal);
+    if (managerId === 429) throw new TreeSourceError("busy", "FPLTree is at capacity for today, try again tomorrow");
     if (managerId === 404) throw new TreeSourceError("not-found", "FPL has no team with that ID.");
     if (managerId === 503) throw new TreeSourceError("network", "Could not reach the server.");
     if (managerId === 500) throw new TreeSourceError("server", "Something went wrong on our side.");
