@@ -68,8 +68,9 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
 
   /** Scale and position so `rect` (world px) fills the viewport with `pad` around it. */
   const fitRect = useCallback(
-    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number; anchorY?: number } = {}) => {
-      const { w: fullW, h } = size();
+    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number; safeBottom?: number; anchorY?: number } = {}) => {
+      const { w: fullW, h: fullH } = size();
+      const h = fullH - (opts.safeBottom ?? 0); // and clear of the zoom dock / hint pill along the bottom
       const w = fullW - (opts.safeRight ?? 0); // keep clear of the floating controls
       const pad = opts.pad ?? 48;
       const natural = Math.min((w - pad * 2) / rect.w, (h - pad * 2) / rect.h);

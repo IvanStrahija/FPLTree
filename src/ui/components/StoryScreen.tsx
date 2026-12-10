@@ -4,6 +4,7 @@ import { BrandMark } from "./BrandMark";
 import { GwDetail } from "./GwDetail";
 import { NoDecisions } from "./States";
 import { StoryCanvas } from "./StoryCanvas";
+import { SiteNav } from "./SiteNav";
 import { ViewToggle } from "./ViewToggle";
 import type { AppView } from "./ViewToggle";
 
@@ -22,6 +23,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
           </span>
         </div>
         {data.isDemo && <span className="pill pill--demo" title="Real 2026/27 data for an anonymised team">Demo team</span>}
+        <SiteNav />
         <ViewToggle view="story" onChange={onView} />
         <button type="button" className="btn btn--ghost story__change" onClick={onHome}>
           Change team

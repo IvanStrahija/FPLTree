@@ -9,6 +9,7 @@ import "./styles/app.css";
 import "./styles/tree.css";
 import "./styles/panels.css";
 import "./styles/canvas.css";
+import "./styles/chrome.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

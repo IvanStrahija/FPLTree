@@ -25,11 +25,15 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
   const [hover, setHover] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [hint, setHint] = useState(true);
+  /** On phones the zoom dock collapses to one small button so it never sits over a card. */
+  const [dockOpen, setDockOpen] = useState(false);
   const pendingFocus = useRef<string | null>(null);
   const stepRef = useRef<(dir: -1 | 1) => void>(() => undefined);
   const { viewportRef, worldRef, fitRect, zoomBy } = usePanZoom({ onStep: (d) => stepRef.current(d) });
   /** Space kept clear on the right for the zoom controls (they sit at the bottom instead on phones). */
   const safeRight = useCallback(() => ((viewportRef.current?.clientWidth ?? 1000) > 700 ? 84 : 0), [viewportRef]);
+  /** The zoom dock is a bar along the bottom on phones; on desktop keep clear of the hint pill. */
+  const safeBottom = useCallback(() => ((viewportRef.current?.clientWidth ?? 1000) > 700 ? 36 : 64), [viewportRef]);
 
   const roots = useMemo(() => rootNodes(data, view.branches), [data, view.branches]);
   // Forks of an expanded branch are simulated lazily (engine simulate(), memoised) and cached per node.
@@ -65,10 +69,10 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
       const narrow = (viewportRef.current?.clientWidth ?? 1000) < 600;
       fitRect(
         { x: layoutRef.current.trunkCards[0].x, y: -TRUNK_H / 2, w: TRUNK_W, h: TRUNK_H },
-        { pad: narrow ? 18 : 64, maxK: 1, align: "left", animate, safeRight: safeRight() },
+        { pad: narrow ? 18 : 64, maxK: 1, align: "left", animate, safeRight: safeRight(), safeBottom: safeBottom() },
       );
     },
-    [fitRect, viewportRef, safeRight],
+    [fitRect, viewportRef, safeRight, safeBottom],
   );
 
   /** Frame a gameweek: its trunk card, the previous card's edge, the connector and every branch forking there. */
@@ -76,9 +80,9 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     (g: number, animate: boolean) => {
       const l = layoutRef.current;
       const idx = columnIndexForGw(l.columns.map((c) => c.seg), g);
-      fitRect(focusRectFor(l, idx), { pad: 36, maxK: 1, minK: 0.42, anchorY: 0, animate, safeRight: safeRight() });
+      fitRect(focusRectFor(l, idx), { pad: 36, maxK: 1, minK: 0.42, anchorY: 0, animate, safeRight: safeRight(), safeBottom: safeBottom() });
     },
-    [fitRect, safeRight],
+    [fitRect, safeRight, safeBottom],
   );
 
   // Initial view: a focused GW from the URL, otherwise the root card, readable.
@@ -131,12 +135,12 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     const b = layout.branches.find((x) => x.node.id === id);
     if (!b) return;
     const w = Math.min(b.bounds.w, TRUNK_W * 2 + 400);
-    fitRect({ x: b.bounds.x, y: b.bounds.y, w, h: b.bounds.h }, { pad: 40, maxK: 1, minK: 0.5, align: "left", safeRight: safeRight() });
-  }, [layout, fitRect, safeRight]);
+    fitRect({ x: b.bounds.x, y: b.bounds.y, w, h: b.bounds.h }, { pad: 40, maxK: 1, minK: 0.5, align: "left", safeRight: safeRight(), safeBottom: safeBottom() });
+  }, [layout, fitRect, safeRight, safeBottom]);
 
   const fitAll = () => {
     onGw(null);
-    fitRect(layout.bounds, { pad: 40, maxK: 1, align: "center", safeRight: safeRight() });
+    fitRect(layout.bounds, { pad: 40, maxK: 1, align: "center", safeRight: safeRight(), safeBottom: safeBottom() });
   };
   const pick = (id: string) => {
     setExpanded((cur) => new Set(cur).add(id));
@@ -287,7 +291,16 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
         </span>
       </div>
 
-      <div className="canvas__zoom" role="group" aria-label="Zoom">
+      <div className={`canvas__zoom${dockOpen ? " is-open" : ""}`} role="group" aria-label="Zoom">
+        <button
+          type="button"
+          className="canvas__zoomtoggle"
+          aria-expanded={dockOpen}
+          aria-label={dockOpen ? "Hide zoom controls" : "Show zoom controls"}
+          onClick={() => setDockOpen((o) => !o)}
+        >
+          {dockOpen ? "\u00D7" : "\u2922"}
+        </button>
         <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
           +
         </button>

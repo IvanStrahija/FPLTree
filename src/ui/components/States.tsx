@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
 import type { TreeErrorCode, LoadPhase } from "../source/TreeSource";
+import { isAtCapacity } from "../lib/siteInfo";
 import { BrandMark } from "./BrandMark";
+import { SiteNav } from "./SiteNav";
 
 function Shell({ children, onHome }: { children: React.ReactNode; onHome: () => void }) {
   return (
     <div className="state">
       <header className="state__top">
         <BrandMark onClick={onHome} />
+        <div className="state__nav">
+          <SiteNav />
+        </div>
       </header>
       <main className="state__main">{children}</main>
     </div>
@@ -107,16 +112,20 @@ const ERROR_COPY: Record<TreeErrorCode, { title: string; text: string; retry: bo
 
 export function ErrorScreen({
   code,
+  message = "",
   teamId,
   onRetry,
   onHome,
 }: {
   code: TreeErrorCode;
+  /** The server's message; "capacity" in it marks the daily new-team limit. */
+  message?: string;
   teamId: number;
   onRetry: () => void;
   onHome: () => void;
 }) {
   const copy = ERROR_COPY[code];
+  const capacity = isAtCapacity(code, message);
   return (
     <Shell onHome={onHome}>
       <div className="state__card state__card--error" role="alert">
@@ -127,9 +136,19 @@ export function ErrorScreen({
         <p className="state__text">
           {copy.text} <span className="muted">(Team {teamId})</span>
         </p>
+        {capacity && (
+          <p className="state__text state__note">
+            To stay free, FPLTree collects a limited number of new teams each day. Teams already loaded always work. Meanwhile, try the demo season.
+          </p>
+        )}
         <div className="state__actions">
+          {capacity && (
+            <a className="btn btn--primary" href="?demo=1">
+              See the demo season
+            </a>
+          )}
           {copy.retry && (
-            <button className="btn btn--primary" onClick={onRetry}>
+            <button className={`btn${capacity ? "" : " btn--primary"}`} onClick={onRetry}>
               Try again
             </button>
           )}

@@ -1035,9 +1035,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-.canvas__hint {
-  bottom: 18px;
-}
 @media (max-width: 800px) {
   .gwnav__pills,
   .gwnav__label {
@@ -1055,5 +1052,34 @@
 @media (max-width: 700px) {
   .canvas__hint {
     top: 58px;
+    bottom: auto;
+  }
+}
+
+/* zoom dock: always open on desktop; a single small button on phones until tapped */
+.canvas__zoomtoggle {
+  display: none;
+}
+@media (max-width: 700px) {
+  .canvas__zoom {
+    left: auto;
+    right: 10px;
+    bottom: 10px;
+    transform: none;
+    padding: 4px;
+    grid-auto-flow: column;
+  }
+  .canvas__zoomtoggle {
+    display: block;
+    width: 44px;
+    height: 42px;
+    font-size: 20px;
+  }
+  .canvas__zoom:not(.is-open) > :not(.canvas__zoomtoggle) {
+    display: none;
+  }
+  .canvas__collapse {
+    bottom: 10px;
+    left: 10px;
   }
 }

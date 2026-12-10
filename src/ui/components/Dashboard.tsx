@@ -9,6 +9,7 @@ import { NoDecisions } from "./States";
 import { SummaryStrip } from "./SummaryStrip";
 import { TreeFilters } from "./TreeFilters";
 import { TreeView } from "./TreeView";
+import { SiteNav } from "./SiteNav";
 import { ViewToggle } from "./ViewToggle";
 import type { AppView } from "./ViewToggle";
 import { WindowControl } from "./WindowControl";
@@ -29,6 +30,7 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
           </span>
         </div>
         {data.isDemo && <span className="pill pill--demo" title="Real 2026/27 data for an anonymised team">Demo team</span>}
+        <SiteNav />
         <ViewToggle view="analyst" onChange={onView} />
         <button type="button" className="btn btn--ghost topbar__change" onClick={onHome}>
           Change team
