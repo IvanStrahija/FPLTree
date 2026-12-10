@@ -38,9 +38,15 @@ stores FPL Manager data, which includes real people's names.
    - `main` can't be deleted or force-pushed.
    - Every change lands through a pull request.
    - The `gitleaks` secret-scan check must pass before a merge.
-   - No approvals are required, since this is a solo project, and there is no bypass list.
-   - Workflow: work on a branch, push, run `gh pr create --fill`, wait for the check, then
-     `gh pr merge --squash --delete-branch`.
+   - **1 approving review** is required. Stale approvals are dismissed on new pushes, the last push
+     must be approved, and review conversations must be resolved. So an outside contributor's PR
+     can only merge after the owner approves it.
+   - **Bypass:** repository admins (the owner) may bypass *only when merging a PR*, because you can't
+     approve your own PR. Direct pushes to `main` stay blocked for everyone.
+   - **Fork PRs:** GitHub Actions runs for *all* external contributors wait for the owner's
+     approval. The default workflow token is read-only, and workflows can't approve PRs.
+   - Owner/lead workflow: work on a branch, push, run `gh pr create --fill`, wait for the check,
+     then `gh pr merge --squash --delete-branch --admin`.
 
 ## Consequences
 
