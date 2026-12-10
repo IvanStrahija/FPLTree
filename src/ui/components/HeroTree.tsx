@@ -1,9 +1,13 @@
-/** Decorative miniature route tree for the landing page. Draws itself in on load (CSS, see landing.css). */
+/**
+ * Decorative miniature route tree for the landing page. Draws itself in on load (CSS, see landing.css).
+ * Labels sit where no other branch passes: at the line end for branches that run to the edge, and above
+ * the plateau for the one that rejoins the trunk.
+ */
 const BRANCHES: { d: string; tone: "up" | "down"; delay: number; label: string; x: number; y: number }[] = [
-  { d: "M96 200 C 120 200, 120 142, 152 142 H 360 C 380 142, 380 200, 400 200", tone: "up", delay: 0.9, label: "+14", x: 262, y: 132 },
-  { d: "M168 200 C 192 200, 192 262, 224 262 H 460", tone: "down", delay: 1.15, label: "\u22128", x: 330, y: 282 },
-  { d: "M240 200 C 264 200, 264 96, 296 96 H 460", tone: "up", delay: 1.4, label: "+22", x: 380, y: 86 },
-  { d: "M312 200 C 336 200, 336 312, 368 312 H 460", tone: "down", delay: 1.65, label: "\u221211", x: 414, y: 332 },
+  { d: "M96 200 C 120 200, 120 142, 152 142 H 360 C 380 142, 380 200, 400 200", tone: "up", delay: 0.9, label: "+14", x: 186, y: 128 },
+  { d: "M168 200 C 192 200, 192 262, 224 262 H 460", tone: "down", delay: 1.15, label: "\u22128", x: 468, y: 267 },
+  { d: "M240 200 C 264 200, 264 96, 296 96 H 460", tone: "up", delay: 1.4, label: "+22", x: 468, y: 101 },
+  { d: "M312 200 C 336 200, 336 312, 368 312 H 460", tone: "down", delay: 1.65, label: "\u221211", x: 468, y: 317 },
 ];
 
 export function HeroTree() {
