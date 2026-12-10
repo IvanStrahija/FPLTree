@@ -64,6 +64,21 @@ invocation. I/O wait doesn't count, but `JSON.parse` of the 1.8 MB `bootstrap-st
   gaps. The loading screen shows rotating FPL quips rather than a misleading count.
 - One page load makes about 70 `/api/raw` requests, so the 100k requests a day on Free allows about
   1,400 first-time loads a day. Repeat loads mostly hit the browser and edge cache.
+- **Single-response bundle measured and parked (2026-12-10).** `GET /api/managers/:id/bundle`
+  streams all of a Manager's raw objects as one JSON response, and is about 475 KB gzipped.
+  - On the deployed Worker it cost **21–22 ms CPU**, against 0–1 ms for a single `/api/raw`
+    object of any size. Stitching about 70 R2 streams in JS is CPU-bound.
+  - So the UI keeps the manifest + `/api/raw` path. The bundle stays deployed and tested, opt-in via
+    `EngineRequest.useBundle`.
+  - Re-enable it once the shared objects (bootstrap, live, element-summary) are compacted at
+    ingestion time (backlog).
+- **Abuse caps (security review, 2026-12-10).**
+  - At most 100 new Managers a day and 1,000 in total; known Managers are free.
+  - GW fan-out only covers Managers seen in the last 30 days.
+  - POST is same-origin only (`Sec-Fetch-Site`/`Origin`). Limits: POST 10/min, manifest and bundle
+    30/min, keyed per IPv4 address or IPv6 /64.
+  - The client polls for at most 3 minutes and pauses in hidden tabs.
+  - Strict CSP and security headers on assets (`public/_headers`) and on `/api/*` (Hono middleware).
 
 ### Runtime: one Worker (originally planned on Workers Paid, see above)
 

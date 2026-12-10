@@ -1,0 +1,18 @@
+# Weekly update PRs, grouped so there is one PR per ecosystem. Actions are pinned to commit SHAs
+# (see .github/workflows); Dependabot bumps the SHA and its version comment together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -26,16 +26,24 @@ npm run deploy   # build + wrangler deploy (needs wrangler login or CLOUDFLARE_A
 npx wrangler d1 migrations apply fpltree --local   # once, and after adding a migration
 npm run dev -- --port 5180 --strictPort            # add --bypass-lock if another Vite dev server is running
 
-curl -XPOST localhost:5180/api/managers/<team-id>      # register a Manager: 202 {status:"pending"}, backfill enqueued
+# POST is browser-only: it needs Sec-Fetch-Site: same-origin|none or an Origin equal to the server's own.
+curl -XPOST -H "Origin: http://localhost:5180" localhost:5180/api/managers/<team-id>   # 202 {status:"pending"}, backfill enqueued
 curl localhost:5180/cdn-cgi/handler/scheduled      # run the cron: archives final GWs, fans refreshes out
 curl localhost:5180/api/managers/<team-id>             # status + progress; "ready" when synced
-curl localhost:5180/api/managers/<team-id>/manifest    # raw object paths for the browser (409 until ready)
+curl localhost:5180/api/managers/<team-id>/bundle      # ONE response: the whole RawFplBundle (409 until ready)
+curl localhost:5180/api/managers/<team-id>/manifest    # raw object paths (409 until ready); the UI no longer uses it
 curl localhost:5180/api/raw/2026-27/live/3.json    # one raw object, streamed from R2
 
 # end-to-end check once "ready": download the bundle, build the Snapshot, reconcile against FPL (must be [])
 E2E_BASE=http://localhost:5180 E2E_MANAGER=<team-id> npx vitest run src/client/e2e
 ```
 
+- Abuse caps (`worker/config.ts`): at most `DAILY_NEW_MANAGERS` (100) NEW team ids a day and
+  `MAX_TOTAL_MANAGERS` (1000) in total; beyond that POST answers `503` + `Retry-After`. Known ids and
+  GETs never use the budget. To see it locally, override with `--var`, for example
+  `npx wrangler dev --port 8788 --var DAILY_NEW_MANAGERS:2` (after `npm run build`), then POST three new ids.
+- Check the production-style headers (`public/_headers` and the `/api/*` middleware) against the built
+  app, because the Vite dev server may not apply `_headers`: `npm run build && npx wrangler dev --port 8788`.
 - Queue messages are consumed automatically by the dev server (Miniflare). The consumer works in
   chunks and re-enqueues itself, so a backfill takes a few seconds (messages are delayed ~5 s).
 - Running a second dev server next to another one? Give it its own Vite cache:
@@ -55,13 +63,20 @@ never parses or builds large JSON. It moves bytes:
 - FPL responses (bootstrap-static 1.8 MB, live 465 KB, element-summary) are copied into R2 as raw bytes
   and served back by `GET /api/raw/<key>`. Only tiny ones are parsed (entry, history, transfers,
   picks, event-status, fixtures?event=N).
-- The browser downloads the objects listed in `GET /api/managers/:id/manifest` (`src/client/loadBundle.ts`),
-  then builds the Snapshot and the tree itself (`src/snapshot`, `src/engine`).
+- The browser makes ONE request, `GET /api/managers/:id/bundle` (`fetchBundle` in `src/client/loadBundle.ts`).
+  The Worker concatenates the raw R2 objects into one JSON document in the `RawFplBundle` shape by piping
+  their bytes (`worker/bundle.ts`), parsing nothing. The browser then builds the Snapshot and the tree
+  itself, in a Web Worker (`src/snapshot`, `src/engine`). `/manifest` and `/api/raw/*` still work.
 - A GW counts as final when `event-status/` shows every row `bonus_added` with `leagues: "Updated"` and
   `fixtures/?event=N` shows every fixture finished. Queue and cron invocations make at most `FETCH_BUDGET`
   (8) FPL fetches and re-enqueue the rest.
-- Free also caps Worker requests at 100,000 per day, and one team load is about 100 `/api/raw` requests,
-  so plan on roughly 1,000 loads a day. Upgrading to Paid lifts this; so would serving R2 through a public bucket domain.
+- Free also caps Worker requests at 100,000 per day. A team load is now a handful of Worker requests (POST,
+  a few status polls, one bundle) instead of about 85, and the bundle has an ETag (`private, max-age=60`).
+  Polling is bounded: it backs off to 15 s after the first minute, pauses in a hidden tab and gives up after
+  about 3 minutes ("still collecting, check back"). Rate limits: `POST_LIMITER` 10/min for POST,
+  `GET_LIMITER` 30/min for `/manifest` and `/bundle`, keyed by IPv4 or IPv6 /64.
+- Remote deploys need the migrations applied first: `npx wrangler d1 migrations apply fpltree --remote`
+  (0002 adds the daily budget table, `managers.last_seen_at` and `gameweeks.fanned_out_at`).
 
 When you run locally, the FPL API is called from your own machine. Deployed, it's called from
 Cloudflare's network, which FPL accepts (verified 2026-12-10).

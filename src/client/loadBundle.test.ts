@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchManifest, loadRawBundle, ManifestError, type FetchLike, type Manifest } from "./loadBundle";
+import { BundleError, fetchBundle, fetchManifest, loadRawBundle, ManifestError, parseRetryAfter, type FetchLike, type Manifest } from "./loadBundle";
 
 const manifest: Manifest = {
   status: "ready",
@@ -95,5 +95,59 @@ describe("fetchManifest", () => {
     expect(e.body.progress.have).toBe(3);
     const f404: FetchLike = async () => new Response(JSON.stringify({ error: "Unknown team." }), { status: 404 });
     await expect(fetchManifest(1, f404)).rejects.toThrow("Unknown team.");
+  });
+});
+
+describe("fetchBundle", () => {
+  const bundle = {
+    bootstrap: { events: [] },
+    entry: { id: 7 },
+    history: { current: [] },
+    transfers: [],
+    picks: { 1: { picks: [] } },
+    live: { 1: { elements: [] } },
+    elementSummaries: { 10: { history: [] } },
+  };
+
+  it("makes ONE request to /bundle and returns the RawFplBundle", async () => {
+    const urls: string[] = [];
+    const f: FetchLike = async (u) => {
+      urls.push(u);
+      return ok(bundle);
+    };
+    expect(await fetchBundle(1000001, f)).toEqual(bundle);
+    expect(urls).toEqual(["/api/managers/1000001/bundle"]);
+  });
+
+  it("throws BundleError with status, body and Retry-After on 409/503", async () => {
+    const f409: FetchLike = async () => new Response(JSON.stringify({ status: "syncing", progress: { have: 3, need: 50 } }), { status: 409 });
+    const e = await fetchBundle(1, f409).catch((x) => x);
+    expect(e).toBeInstanceOf(BundleError);
+    expect(e.status).toBe(409);
+    expect(e.body.progress.have).toBe(3);
+
+    const f503: FetchLike = async () =>
+      new Response(JSON.stringify({ error: "FPLTree is at capacity for today, try again tomorrow" }), { status: 503, headers: { "retry-after": "120" } });
+    const e503 = await fetchBundle(1, f503).catch((x) => x);
+    expect(e503).toMatchObject({ status: 503, retryAfterMs: 120_000, html: false });
+    expect(e503.message).toBe("FPLTree is at capacity for today, try again tomorrow");
+  });
+
+  it("flags an HTML error page (Cloudflare 1027) instead of failing on JSON", async () => {
+    const f: FetchLike = async () => new Response("<!DOCTYPE html><title>Error 1027</title>", { status: 429, headers: { "content-type": "text/html" } });
+    const e = await fetchBundle(1, f).catch((x) => x);
+    expect(e).toBeInstanceOf(BundleError);
+    expect(e).toMatchObject({ status: 429, html: true, body: null });
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it("reads seconds and HTTP dates, ignores junk", () => {
+    expect(parseRetryAfter("30")).toBe(30_000);
+    expect(parseRetryAfter(" 0 ")).toBe(0);
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:30 GMT", Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"))).toBe(30_000);
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT", Date.parse("Wed, 21 Oct 2026 07:29:00 GMT"))).toBe(0);
+    expect(parseRetryAfter("soon")).toBeUndefined();
+    expect(parseRetryAfter(null)).toBeUndefined();
   });
 });

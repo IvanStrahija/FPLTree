@@ -48,10 +48,11 @@ describe("parseManagerId", () => {
     expect(parseManagerId("1")).toBe(1);
   });
   it("rejects junk and out-of-range", () => {
-    for (const bad of ["0", "-5", "01", "1.5", "1e3", "abc", "", " 5", "100000001", "1234567890"]) {
+    for (const bad of ["0", "-5", "01", "1.5", "1e3", "abc", "", " 5", "20000001", "100000000", "1234567890"]) {
       expect(parseManagerId(bad)).toBeNull();
     }
-    expect(parseManagerId("100000000")).toBe(100_000_000);
+    expect(parseManagerId("20000000")).toBe(20_000_000);
+    expect(parseManagerId("13000000")).toBe(13_000_000);
   });
 });
 

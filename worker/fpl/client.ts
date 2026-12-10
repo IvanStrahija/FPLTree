@@ -31,8 +31,13 @@ export function isAllowedFplPath(path: string): boolean {
   return ALLOWED.some((re) => re.test(path));
 }
 
-/** Fetch an allowlisted FPL API path (relative to the API base, e.g. "bootstrap-static/"). */
+/**
+ * Fetch an allowlisted FPL API path (relative to the API base, e.g. "bootstrap-static/").
+ * `redirect: "manual"`: a 3xx from FPL (or anything in front of it) is never followed to another host;
+ * fplOk() sees a non-2xx status and counts it as a transient error. (`redirect: "error"` would throw
+ * instead, but workerd only accepts it with the `fetch_redirect_error` compatibility flag.)
+ */
 export function fplFetch(path: string): Promise<Response> {
   if (!isAllowedFplPath(path)) throw new DisallowedFplPathError(path);
-  return fetch(BASE + path, { headers: HEADERS });
+  return fetch(BASE + path, { headers: HEADERS, redirect: "manual" });
 }

@@ -2,8 +2,23 @@
 // and from `archive` queue messages. Free-plan rules: at most FETCH_BUDGET FPL fetches per
 // invocation, small JSON parsed (event-status, fixtures), big JSON (bootstrap, live) only moved as bytes.
 
-import { BOOTSTRAP_MAX_AGE_MS, CONTINUE_DELAY_S, FETCH_BUDGET, FETCH_CONCURRENCY, SEASON } from "../config";
-import { latestFinalGw, listArchivedGws, listRefreshableManagerIds, markGwArchived, markGwsFinal } from "../db";
+import {
+  ACTIVE_WINDOW_MS,
+  BOOTSTRAP_MAX_AGE_MS,
+  CONTINUE_DELAY_S,
+  FETCH_BUDGET,
+  FETCH_CONCURRENCY,
+  SEASON,
+} from "../config";
+import {
+  fanOutPending,
+  latestFinalGw,
+  listArchivedGws,
+  listRefreshableManagerIds,
+  markFannedOut,
+  markGwArchived,
+  markGwsFinal,
+} from "../db";
 import { fplBytes, fplSmallJson, mapPool } from "../fpl/get";
 import { bootstrapKey, liveKey } from "../storage/keys";
 import { putRaw } from "../storage/r2";
@@ -29,6 +44,8 @@ export interface ArchiveResult {
   latestFinal: number;
   archived: number[];
   remaining: number;
+  /** True if this pass sent a fan-out. */
+  fannedOut: boolean;
 }
 
 /**
@@ -36,7 +53,9 @@ export interface ArchiveResult {
  *  1. event-status/ (+ fixtures?event=N for a candidate) decides whether a new GW is final;
  *  2. bootstrap-static is copied into R2 when a GW just became final or the copy is a day old;
  *  3. live data of final GWs not yet archived goes into R2 as raw bytes;
- *  4. more left: enqueue a `resume` continuation; all done: fan a refresh out to every Manager.
+ *  4. more left: enqueue a `resume` continuation; all done: fan a refresh out to every recently seen
+ *     Manager, unless that already happened for the newest archived GW. The fan-out is recorded
+ *     (gameweeks.fanned_out_at) only after it was sent, so a failed one is retried by the next cron.
  */
 export async function runArchive(env: Env, opts: { resume?: boolean } = {}, now = Date.now()): Promise<ArchiveResult> {
   let budget = FETCH_BUDGET;
@@ -73,15 +92,24 @@ export async function runArchive(env: Env, opts: { resume?: boolean } = {}, now 
   const remaining = todo.length - batch.length;
   if (remaining > 0) {
     await sendIngest(env, { t: "archive", resume: true }, CONTINUE_DELAY_S);
-  } else if (done.length > 0) {
-    await fanOutRefresh(env);
+    return { latestFinal, archived: done.sort((a, b) => a - b), remaining, fannedOut: false };
   }
-  return { latestFinal, archived: done.sort((a, b) => a - b), remaining };
+
+  let fannedOut = false;
+  if (await fanOutPending(env.DB, SEASON)) {
+    await fanOutRefresh(env, now);
+    await markFannedOut(env.DB, SEASON, Date.now());
+    fannedOut = true;
+  }
+  return { latestFinal, archived: done.sort((a, b) => a - b), remaining, fannedOut };
 }
 
-/** Enqueue a sync for every known (non-errored) Manager. Up to 100 messages per sendBatch. */
-export async function fanOutRefresh(env: Env) {
-  const ids = await listRefreshableManagerIds(env.DB, SEASON);
+/**
+ * Enqueue a sync for every non-errored Manager seen in the last 30 days (ghost rows cost nothing).
+ * Up to 100 messages per sendBatch.
+ */
+export async function fanOutRefresh(env: Env, now = Date.now()) {
+  const ids = await listRefreshableManagerIds(env.DB, SEASON, now - ACTIVE_WINDOW_MS);
   for (let i = 0; i < ids.length; i += 100) {
     await (env.INGEST as Queue<IngestMessage>).sendBatch(
       ids.slice(i, i + 100).map((id) => ({ body: { t: "sync", id } as IngestMessage })),

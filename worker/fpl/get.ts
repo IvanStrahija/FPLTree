@@ -1,3 +1,4 @@
+import { MAX_FPL_BODY_BYTES } from "../config";
 import { fplFetch } from "./client";
 
 /** FPL says the resource doesn't exist (bad team id, future GW, ...). Retrying won't help. */
@@ -34,6 +35,7 @@ async function fplOk(path: string): Promise<Response> {
     throw new FplNotFoundError(path);
   }
   if (!res.ok) {
+    // Includes 3xx: redirects are not followed (client.ts), so one is just an unexpected answer.
     await res.body?.cancel();
     throw new FplTransientError(`FPL returned ${res.status} for ${path}`);
   }
@@ -47,9 +49,16 @@ async function fplOk(path: string): Promise<Response> {
  * response has none after Workers decompresses it (README "Free plan"). Peak memory is one copy of
  * the body (about 2 MB for bootstrap-static), far under the 128 MB limit.
  */
-export async function fplBytes(path: string): Promise<ArrayBuffer> {
+export async function fplBytes(path: string, maxBytes = MAX_FPL_BODY_BYTES): Promise<ArrayBuffer> {
   const res = await fplOk(path);
+  // Oversize is a transient error (FPL misbehaving), not a reason to store or buffer more.
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel();
+    throw new FplTransientError(`FPL body too large for ${path}: ${declared} bytes`);
+  }
   const buf = await res.arrayBuffer();
+  if (buf.byteLength > maxBytes) throw new FplTransientError(`FPL body too large for ${path}: ${buf.byteLength} bytes`);
   if (!looksLikeJson(buf)) throw new FplTransientError(`FPL sent non-JSON for ${path}`);
   return buf;
 }

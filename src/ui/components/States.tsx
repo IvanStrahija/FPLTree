@@ -93,6 +93,16 @@ const ERROR_COPY: Record<TreeErrorCode, { title: string; text: string; retry: bo
   },
   network: { title: "Can't reach the server", text: "Check your connection and try again.", retry: true },
   server: { title: "Something went wrong on our side", text: "Your team is fine. Give it a moment and try again.", retry: true },
+  busy: {
+    title: "FPLTree is busy right now",
+    text: "Lots of people are loading their trees, or today's capacity for new teams is used up. Try again in a few minutes, or tomorrow.",
+    retry: true,
+  },
+  "still-collecting": {
+    title: "Still collecting your season",
+    text: "FPL is slow right now. We keep collecting in the background, so check back in a few minutes.",
+    retry: true,
+  },
 };
 
 export function ErrorScreen({

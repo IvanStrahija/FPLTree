@@ -1,10 +1,12 @@
 // Browser-side data loader (Free-plan mode: the Worker only moves bytes, the browser builds the
 // Snapshot). Pure fetch code: no React, no DOM types beyond fetch. Intended use, in a Web Worker:
 //
-//   const manifest = await fetchManifest(1000001);
-//   const bundle = await loadRawBundle(manifest);
-//   const snapshot = buildSnapshot(bundle);   // src/snapshot
-//   const tree = buildTree(snapshot, ...);    // src/engine
+//   const bundle = await fetchBundle(1000001);   // ONE request: GET /api/managers/:id/bundle
+//   const snapshot = buildSnapshot(bundle);      // src/snapshot
+//   const tree = buildTree(snapshot, ...);       // src/engine
+//
+// fetchManifest + loadRawBundle (one request per raw object, about 85 per tree) still work, but the
+// UI no longer uses them: the 100k requests/day Free-plan budget would only cover a few hundred loads.
 
 import type { RawFplBundle } from "../snapshot";
 import type { Manifest } from "./types";
@@ -48,6 +50,66 @@ export async function fetchManifest(id: number, fetchImpl: FetchLike = defaultFe
     throw new ManifestError(res.status, body, typeof msg === "string" ? msg : `Manifest request failed (${res.status})`);
   }
   return body as Manifest;
+}
+
+/** Failed bundle request. Carries what the UI needs to pick a friendly message. */
+export class BundleError extends Error {
+  constructor(
+    readonly status: number,
+    /** Parsed JSON error/status body, if there was one. */
+    readonly body: unknown,
+    message: string,
+    /** Retry-After in ms, if the server sent one. */
+    readonly retryAfterMs?: number,
+    /** The answer was an HTML page (a Cloudflare error such as 1027, not our API). */
+    readonly html = false,
+  ) {
+    super(message);
+    this.name = "BundleError";
+  }
+}
+
+/** Retry-After as milliseconds: delta-seconds or an HTTP date. Undefined if absent or unusable. */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const v = value.trim();
+  if (/^\d+$/.test(v)) return Number(v) * 1000;
+  const at = Date.parse(v);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
+/** Read an error response without assuming it is JSON (Cloudflare answers quota errors with HTML). */
+export async function readFailure(res: Response): Promise<{ body: unknown; html: boolean; message: string | undefined }> {
+  const text = await res.text().catch(() => "");
+  let body: unknown = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // not JSON
+  }
+  const html = body === null && (/html/i.test(res.headers.get("content-type") ?? "") || /^\s*</.test(text));
+  const msg = (body as { error?: unknown } | null)?.error;
+  return { body, html, message: typeof msg === "string" ? msg : undefined };
+}
+
+/**
+ * GET /api/managers/:id/bundle: the whole RawFplBundle in one response (the Worker concatenates the
+ * raw objects without parsing them). Throws BundleError for 404 (unknown team), 409 (not ready), 429,
+ * 503 and anything else non-2xx. The body can be 10-25 MB, so call it from a Web Worker.
+ */
+export async function fetchBundle(id: number, fetchImpl: FetchLike = defaultFetch): Promise<RawFplBundle> {
+  const res = await fetchImpl(`/api/managers/${id}/bundle`);
+  if (!res.ok) {
+    const f = await readFailure(res);
+    throw new BundleError(
+      res.status,
+      f.body,
+      f.message ?? `Bundle request failed (${res.status})`,
+      parseRetryAfter(res.headers.get("retry-after")),
+      f.html,
+    );
+  }
+  return (await res.json()) as RawFplBundle;
 }
 
 async function getJson(path: string, fetchImpl: FetchLike): Promise<unknown> {

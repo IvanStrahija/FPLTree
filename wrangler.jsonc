@@ -43,12 +43,19 @@
   // GW-finalisation watcher (ADR 0002 section 6).
   "triggers": { "crons": ["*/30 * * * *"] },
 
-  // Public POST /api/managers/:id: per-client limit (approximate, per Cloudflare location).
+  // Per-client limits (approximate, per Cloudflare location). The key is the IPv4 address or the IPv6
+  // /64 (worker/guards.ts). POST_LIMITER: POST /api/managers/:id. GET_LIMITER: the heavy GETs
+  // (/manifest and /bundle); status polls and /api/raw are not limited here.
   "ratelimits": [
     {
       "name": "POST_LIMITER",
       "namespace_id": "4101",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "GET_LIMITER",
+      "namespace_id": "4102",
+      "simple": { "limit": 30, "period": 60 }
     }
   ]
 }

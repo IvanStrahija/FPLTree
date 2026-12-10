@@ -2,8 +2,8 @@
 //
 //   demo:  src/ui/demo  (real 2026/27 bundle run through the real engine in the browser)
 //   real:  src/ui/source/apiSource.ts
-//          POST /api/managers/:id -> poll GET /api/managers/:id -> GET /api/managers/:id/snapshot
-//          -> engine buildTree() in a Web Worker.
+//          POST /api/managers/:id -> poll GET /api/managers/:id -> GET /api/managers/:id/bundle
+//          (one response) -> engine buildTree() in a Web Worker.
 
 import type { TreeData } from "../model";
 
@@ -19,14 +19,21 @@ export type TreeErrorCode =
   /** FPL has no such entry. */
   | "not-found"
   | "network"
-  | "server";
+  | "server"
+  /** The Worker is out of capacity (daily new-team budget, rate limit, Cloudflare 1027/HTML error). */
+  | "busy"
+  /** Polling gave up after about 3 minutes; the server keeps collecting. */
+  | "still-collecting";
 
 export class TreeSourceError extends Error {
   readonly code: TreeErrorCode;
-  constructor(code: TreeErrorCode, message: string) {
+  /** The server's Retry-After, if it sent one. */
+  readonly retryAfterMs: number | undefined;
+  constructor(code: TreeErrorCode, message: string, retryAfterMs?: number) {
     super(message);
     this.name = "TreeSourceError";
     this.code = code;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 

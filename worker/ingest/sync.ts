@@ -16,6 +16,7 @@ import {
 } from "../storage/keys";
 import { getSmallJson, listAll, putRaw } from "../storage/r2";
 import { sendIngest } from "./archive";
+import { entryBytes } from "./entry";
 import type { IngestMessage } from "./messages";
 import { contiguousLatest, planManager, planNeedsInput, type FetchTask, type ManagerState } from "./plan";
 
@@ -155,7 +156,8 @@ export async function runSync(env: Env, msg: Extract<IngestMessage, { t: "sync" 
         }
         // entry, history, transfers, picks: under about 10 KB each. Parsed for sync planning and playersNeeded().
         const { bytes, value } = await fplSmallJson(path);
-        await putRaw(env.RAW, r2Key(id, task), bytes, meta);
+        // entry.json is stored whitelisted (worker/ingest/entry.ts); the rest verbatim.
+        await putRaw(env.RAW, r2Key(id, task), task.kind === "entry" ? entryBytes(value) : bytes, meta);
         if (task.kind === "picks") {
           fresh.picks[task.gw] = value;
           state.havePicks = new Set(state.havePicks).add(task.gw);

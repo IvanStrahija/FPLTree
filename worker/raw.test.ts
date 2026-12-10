@@ -137,8 +137,9 @@ function fakeEnv(objects: Record<string, FakeObj>, manager: Record<string, unkno
       return { objects: Object.keys(objects).filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false };
     },
   };
-  const DB = { prepare: () => ({ bind: () => ({ first: async () => manager }) }) };
-  return { RAW, DB } as unknown as Env;
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => manager, run: async () => ({ meta: { changes: 0 } }) }) }) };
+  const allow = { limit: async () => ({ success: true }) };
+  return { RAW, DB, POST_LIMITER: allow, GET_LIMITER: allow } as unknown as Env;
 }
 
 describe("GET /api/raw/*", () => {
@@ -180,7 +181,7 @@ describe("GET /api/managers/:id/manifest", () => {
     [`${SEASON}/live/1.json`]: { body: "{}", etag: "l" },
   };
   const row = (status: string) => ({
-    id: 5, season: SEASON, status, error: null, last_gw_synced: 1, last_refreshed_at: 1, progress_have: 1, progress_need: 2, player_ids: "[7]",
+    id: 5, season: SEASON, status, error: null, last_gw_synced: 1, last_refreshed_at: 1, last_seen_at: Date.now(), progress_have: 1, progress_need: 2, player_ids: "[7]",
   });
 
   it("returns the manifest for a ready Manager", async () => {
@@ -202,6 +203,6 @@ describe("GET /api/managers/:id/manifest", () => {
   it("keeps the old snapshot route as 410", async () => {
     const res = await app.request("/api/managers/5/snapshot", {}, fakeEnv({}, null));
     expect(res.status).toBe(410);
-    expect(JSON.stringify(await res.json())).toContain("/manifest");
+    expect(JSON.stringify(await res.json())).toContain("/bundle");
   });
 });

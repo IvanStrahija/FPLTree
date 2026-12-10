@@ -1,9 +1,22 @@
 // Promise wrapper around engine.worker.ts. One short-lived worker per build; aborting terminates it.
 
-import type { Manifest } from "../../client/loadBundle";
-import type { EngineResponse, EngineResult } from "../engine.worker";
+import type { EngineFailure, EngineResponse, EngineResult } from "../engine.worker";
 
-export function buildInWorker(manifest: Manifest, signal: AbortSignal): Promise<EngineResult> {
+/** The worker could not build the tree. `status`/`html` are set when the bundle download itself failed. */
+export class BuildError extends Error {
+  readonly status: number | undefined;
+  readonly retryAfterMs: number | undefined;
+  readonly html: boolean;
+  constructor(f: EngineFailure) {
+    super(f.error);
+    this.name = "BuildError";
+    this.status = f.status;
+    this.retryAfterMs = f.retryAfterMs;
+    this.html = f.html === true;
+  }
+}
+
+export function buildInWorker(managerId: number, signal: AbortSignal): Promise<EngineResult> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
     const worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
@@ -18,13 +31,13 @@ export function buildInWorker(manifest: Manifest, signal: AbortSignal): Promise<
     signal.addEventListener("abort", onAbort, { once: true });
     worker.onmessage = (e: MessageEvent<EngineResponse>) => {
       done();
-      if ("error" in e.data) reject(new Error(e.data.error));
+      if ("error" in e.data) reject(new BuildError(e.data));
       else resolve(e.data);
     };
     worker.onerror = (e) => {
       done();
       reject(new Error(e.message || "Engine worker failed"));
     };
-    worker.postMessage({ manifest });
+    worker.postMessage({ managerId });
   });
 }
