@@ -83,7 +83,7 @@ export function createTestEnv(opts: TestEnvOptions = {}) {
       if (!obj) return null;
       const meta = { httpEtag: `"${obj.etag ?? "e"}"` };
       if (o?.onlyIf?.get("if-none-match") === meta.httpEtag) return meta;
-      return { ...meta, body: new Response(obj.body).body };
+      return { ...meta, body: new Response(obj.body).body, json: async () => JSON.parse(obj.body) as unknown };
     },
     async head(key: string) {
       return objects[key] ? { key } : null;

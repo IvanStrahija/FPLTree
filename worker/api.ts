@@ -22,6 +22,7 @@ import { bundleEtag, bundleSegments, etagMatches, streamBundle } from "./bundle"
 import { isBrowserSameOrigin, rateLimitKey, secondsUntilNextUtcDay } from "./guards";
 import { sendIngest } from "./ingest/archive";
 import { buildManifest, cacheControlFor, isSharedKind, RAW_PREFIX } from "./manifest";
+import { serveIndex } from "./share-meta";
 import { ENTRY_KINDS, classifyRawKey, entryKey, entryPrefix, livePrefix, picksPrefix } from "./storage/keys";
 import { listAll } from "./storage/r2";
 import { parseManagerId } from "./validate";
@@ -48,6 +49,9 @@ app.use("/api/*", async (c, next) => {
     set(c.res);
   }
 });
+
+// The SPA shell (run_worker_first "/"): team links get their own preview tags. Pass-through otherwise.
+app.get("/", (c) => serveIndex(c.req.raw, c.env));
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
