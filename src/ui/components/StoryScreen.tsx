@@ -8,7 +8,7 @@ import { ViewToggle } from "./ViewToggle";
 import type { AppView } from "./ViewToggle";
 
 /** The default screen: a calm canvas that starts with your GW1 squad and branches from there. */
-export function StoryScreen({ data, onHome, onView }: { data: TreeData; onHome: () => void; onView: (v: AppView) => void }) {
+export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData; gw: number | null; onGw: (gw: number | null) => void; onHome: () => void; onView: (v: AppView) => void }) {
   const view = useTreeView(data);
   const { manager } = data;
   return (
@@ -27,7 +27,7 @@ export function StoryScreen({ data, onHome, onView }: { data: TreeData; onHome: 
           Change team
         </button>
       </header>
-      <StoryCanvas view={view} />
+      <StoryCanvas view={view} gw={gw} onGw={onGw} />
       {data.decisions.length === 0 && (
         <div className="story__empty">
           <NoDecisions />

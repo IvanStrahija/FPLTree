@@ -2,11 +2,12 @@
 # demo data. It does NOT apply to /api/* (the Worker sets those in worker/api.ts).
 #
 # CSP fits the build: one external module script and stylesheet, same-origin fonts, the engine in a
-# module Web Worker from /assets, and fetches to same-origin /api and /demo only. No inline script,
-# no third-party host. Nothing is allowed that the app does not use.
+# module Web Worker from /assets, and fetches to same-origin /api and /demo only. No inline script.
+# The only third party is Cloudflare Web Analytics (cookie-less): its beacon script from
+# static.cloudflareinsights.com, which reports to cloudflareinsights.com. Nothing else is allowed.
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

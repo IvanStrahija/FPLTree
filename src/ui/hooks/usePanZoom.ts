@@ -16,7 +16,9 @@ const DRAG_THRESHOLD = 5;
  * Drag to pan, wheel / trackpad pinch / two-finger touch to zoom, arrow keys and +/-/0.
  * The transform is written straight to the DOM (no React re-render per frame).
  */
-export function usePanZoom() {
+export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
+  const stepRef = useRef(options.onStep);
+  stepRef.current = options.onStep;
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const view = useRef<ViewState>({ x: 0, y: 0, k: 1 });
@@ -66,7 +68,7 @@ export function usePanZoom() {
 
   /** Scale and position so `rect` (world px) fills the viewport with `pad` around it. */
   const fitRect = useCallback(
-    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number } = {}) => {
+    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number; anchorY?: number } = {}) => {
       const { w: fullW, h } = size();
       const w = fullW - (opts.safeRight ?? 0); // keep clear of the floating controls
       const pad = opts.pad ?? 48;
@@ -74,7 +76,9 @@ export function usePanZoom() {
       const k = Math.min(opts.maxK ?? 1, Math.max(opts.minK ?? K_MIN, natural));
       // If it can't fit even at the smallest zoom, start from its left edge instead of the middle.
       const x = opts.align === "left" || natural < K_MIN ? pad - rect.x * k : w / 2 - (rect.x + rect.w / 2) * k;
-      const y = h / 2 - (rect.y + rect.h / 2) * k;
+      // If it can't fit at the smallest zoom, keep `anchorY` (the trunk) in the middle rather than the rect's centre.
+      const cy = natural < (opts.minK ?? K_MIN) && opts.anchorY !== undefined ? opts.anchorY : rect.y + rect.h / 2;
+      const y = h / 2 - cy * k;
       set({ k, x, y }, opts.animate ?? true);
     },
     [set],
@@ -192,8 +196,8 @@ export function usePanZoom() {
       if (e.target !== vp) return;
       const step = 90;
       const v = view.current;
-      if (e.key === "ArrowLeft") set({ ...v, x: v.x + step });
-      else if (e.key === "ArrowRight") set({ ...v, x: v.x - step });
+      if (e.key === "ArrowLeft") stepRef.current ? stepRef.current(-1) : set({ ...v, x: v.x + step });
+      else if (e.key === "ArrowRight") stepRef.current ? stepRef.current(1) : set({ ...v, x: v.x - step });
       else if (e.key === "ArrowUp") set({ ...v, y: v.y + step });
       else if (e.key === "ArrowDown") set({ ...v, y: v.y - step });
       else if (e.key === "+" || e.key === "=") zoomBy(1.25);

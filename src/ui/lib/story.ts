@@ -1,8 +1,9 @@
 // Plain-words descriptions for the story canvas: what happened at a connector, and what a branch asks.
 
-import type { ChipName, RouteGameweek, SkipReason } from "../../engine/types";
+import type { ChipName, RouteGameweek } from "../../engine/types";
 import type { TreeData } from "../model";
 import { CHIP_LABEL } from "./format";
+import { skipWhy } from "./knockons";
 import { playerName } from "./routes";
 import type { Branch } from "./routes";
 
@@ -12,14 +13,6 @@ export type StoryItem =
   | { kind: "skip"; out: string; in: string; why: string }
   | { kind: "hit"; points: number }
   | { kind: "note"; text: string };
-
-const SKIP_SHORT: Record<SkipReason, string> = {
-  budget: "couldn't afford it",
-  "club-limit": "3-per-club limit",
-  "not-owned": "player not in squad",
-  "already-owned": "already owned",
-  frozen: "route stopped transferring",
-};
 
 const MAX_MOVES = 4;
 
@@ -39,7 +32,7 @@ export function storyItems(rg: RouteGameweek, prev: RouteGameweek | undefined, d
   rg.transfersApplied.slice(0, MAX_MOVES).forEach((t) => items.push({ kind: "move", out: n(t.playerOut), in: n(t.playerIn) }));
   if (rg.transfersApplied.length > MAX_MOVES) items.push({ kind: "note", text: `+${rg.transfersApplied.length - MAX_MOVES} more transfers` });
   for (const s of rg.transfersSkipped) {
-    items.push({ kind: "skip", out: n(s.transfer.playerOut), in: n(s.transfer.playerIn), why: SKIP_SHORT[s.reason] });
+    items.push({ kind: "skip", out: n(s.transfer.playerOut), in: n(s.transfer.playerIn), why: skipWhy(s.reason, s.transfer, data) });
   }
   if (rg.hitPoints > 0) items.push({ kind: "hit", points: rg.hitPoints });
   if (items.length === 0) {

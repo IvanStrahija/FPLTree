@@ -5,12 +5,19 @@ import { useCallback, useEffect, useState } from "react";
 export const DEMO_TEAM_ID = "1000001";
 export type AppViewParam = "story" | "analyst";
 
-function read(): { team: string; view: AppViewParam } {
+/** A focused GW from the URL (&gw=N): a positive integer, or null. */
+export function parseGw(raw: string | null): number | null {
+  if (!raw || !/^[1-9]\d?$/.test(raw)) return null;
+  return Number(raw);
+}
+
+function read(): { team: string; view: AppViewParam; gw: number | null } {
   const q = new URLSearchParams(window.location.search);
   return {
     // ?demo=1 is a shortcut for the demo team.
     team: q.get("team") ?? (q.get("demo") ? DEMO_TEAM_ID : ""),
     view: q.get("view") === "analyst" ? "analyst" : "story",
+    gw: parseGw(q.get("gw")),
   };
 }
 
@@ -41,10 +48,19 @@ export function useTeamParam() {
       push((q) => {
         if (v === "analyst") q.set("view", "analyst");
         else q.delete("view");
+        q.delete("gw");
       }),
     [push],
   );
-  return { team: state.team, view: state.view, go, setView };
+  /** Reflect the focused GW in the URL without adding a history entry per click. */
+  const setGw = useCallback((gw: number | null) => {
+    const url = new URL(window.location.href);
+    if (gw === null) url.searchParams.delete("gw");
+    else url.searchParams.set("gw", String(gw));
+    window.history.replaceState(null, "", url);
+    setState(read());
+  }, []);
+  return { team: state.team, view: state.view, gw: state.gw, go, setView, setGw };
 }
 
 /** A valid FPL team ID is a positive integer (digits only, no leading zero). */

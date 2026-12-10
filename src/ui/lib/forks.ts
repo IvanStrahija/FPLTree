@@ -8,6 +8,8 @@ import type { TreeData } from "../model";
 import { CHIP_LABEL } from "./format";
 import { describeDecision, mergeGwBetween, playerName, routeId } from "./routes";
 import type { Branch } from "./routes";
+import { knockOns } from "./knockons";
+import type { KnockOns } from "./knockons";
 import { branchQuestion } from "./story";
 
 /** One route drawn on the canvas: a first-level branch off the trunk, or a fork off another branch. */
@@ -32,6 +34,12 @@ export interface ForkNode {
   deltaParent: number;
   /** First GW from which this route is its parent again, or null if it never rejoins. */
   mergeGw: GameweekId | null;
+  /** Later real transfers this route could not repeat (not enough money, 4th player from a club, ...). */
+  blocked: KnockOns;
+  /** Same Decision Point, same total and same squad every GW: shown as this one card, "A = B". */
+  aliases: ForkNode[];
+  /** For a nested fork: what its parent kept, e.g. "kept Calvert-Lewin". */
+  from: string | null;
 }
 
 /** First-level canvas branches: Follow-the-slot routes that revert exactly one Decision. */
@@ -86,16 +94,52 @@ export function routeFor(snapshot: Snapshot, key: RouteKey): Route {
   return route;
 }
 
+/** What a fork changes, in plain words: "kept Tzolis", "made none of the GW4 transfers", "skipped Free Hit". */
+export function forkPhrase(d: Decision, parent: Route, data: TreeData): string {
+  if (d.kind === "chip") return `skipped ${CHIP_LABEL[d.chip]}`;
+  if (d.kind === "transfer-set") return `made none of the GW${d.gameweek} transfers`;
+  const sold = appliedTransfers(parent, d)[0]?.playerOut ?? d.transfer.playerOut;
+  return `kept ${playerName(data, sold)}`;
+}
+
 /** Plain-words label of a fork, using the parent route's own version of the transfer (a stand-in, if any). */
 export function forkLabel(d: Decision, parent: Route, data: TreeData, nested: boolean): string {
   if (d.kind === "chip") return nested ? `If you'd also skipped ${CHIP_LABEL[d.chip]}` : `If you hadn't played ${CHIP_LABEL[d.chip]}`;
-  if (d.kind === "transfer-set") return `If you'd ${nested ? "also " : ""}made none of the GW${d.gameweek} transfers`;
-  const sold = appliedTransfers(parent, d)[0]?.playerOut ?? d.transfer.playerOut;
-  return `If you'd ${nested ? "also " : ""}kept ${playerName(data, sold)}`;
+  return `If you'd ${nested ? "also " : ""}${forkPhrase(d, parent, data)}`;
+}
+
+/** Two routes are identical when they end on the same total with the same Squad and points in every GW. */
+export function sameRoute(a: Route, b: Route): boolean {
+  if (a.total !== b.total || a.gameweeks.length !== b.gameweeks.length) return false;
+  return a.gameweeks.every((g, i) => {
+    const h = b.gameweeks[i];
+    if (g.netPoints !== h.netPoints || g.squad.length !== h.squad.length) return false;
+    const s = new Set(g.squad);
+    return h.squad.every((p) => s.has(p));
+  });
+}
+
+/**
+ * Merge siblings (same parent, same Decision Point) that are the same route into one node, so the canvas shows
+ * "If you'd kept B.Fernandes = made none of the GW4 transfers" once instead of two identical cards.
+ */
+export function groupIdentical(nodes: ForkNode[], parent: Route, data: TreeData): ForkNode[] {
+  const out: ForkNode[] = [];
+  for (const n of nodes) {
+    const twin = out.find((o) => o.startGw === n.startGw && sameRoute(o.route, n.route));
+    if (!twin) {
+      out.push(n);
+      continue;
+    }
+    twin.aliases.push(n);
+    const parts = [twin.decision, ...twin.aliases.map((a) => a.decision)].map((d) => forkPhrase(d, parent, data));
+    twin.label = `If you'd ${twin.depth > 0 ? "also " : ""}${parts.join(" = ")}`;
+  }
+  return out;
 }
 
 export function rootNodes(data: TreeData, branches: Branch[]): ForkNode[] {
-  return branches.filter(isCanvasBranch).map((b) => {
+  const nodes = branches.filter(isCanvasBranch).map((b): ForkNode => {
     const delta = b.route.total - data.actual.total;
     return {
       id: b.id,
@@ -109,13 +153,17 @@ export function rootNodes(data: TreeData, branches: Branch[]): ForkNode[] {
       deltaSeason: delta,
       deltaParent: delta,
       mergeGw: b.mergeGw,
+      blocked: knockOns(b.route, data.actual, b.startGw, data),
+      aliases: [],
+      from: null,
     };
   });
+  return groupIdentical(nodes, data.actual, data);
 }
 
 /** The forks available on an expanded node, each simulated (memoised) with the Decision also reverted. */
 export function childForks(data: TreeData, parent: ForkNode): ForkNode[] {
-  return forkableDecisions(parent.route, data.decisions, parent.startGw, parent.mergeGw).map((d) => {
+  const nodes = forkableDecisions(parent.route, data.decisions, parent.startGw, parent.mergeGw).map((d): ForkNode => {
     const route = routeFor(data.snapshot, forkKey(parent.route.key, d.id));
     const decisions = route.key.reverted.flatMap((id) => data.decisions.filter((x) => x.id === id));
     const mergeGw = mergeGwBetween(route, parent.route);
@@ -142,6 +190,10 @@ export function childForks(data: TreeData, parent: ForkNode): ForkNode[] {
       deltaSeason: route.total - data.actual.total,
       deltaParent: route.total - parent.route.total,
       mergeGw,
+      blocked: knockOns(route, parent.route, d.gameweek, data),
+      aliases: [],
+      from: parent.label.replace(/^If you'd (also )?/, "").replace(/^If you hadn't played /, "no "),
     };
   });
+  return groupIdentical(nodes, parent.route, data);
 }
