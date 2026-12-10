@@ -49,6 +49,22 @@ invocation. I/O wait doesn't count, but `JSON.parse` of the 1.8 MB `bootstrap-st
   around 1 ms per request whatever the plan. This is also the cheaper design on Paid, so we keep it
   either way.
 
+**Measured on the deployed Free-plan Worker (2026-12-10, `wrangler tail`):**
+
+| Invocation | CPU |
+|---|---|
+| API and `/api/raw` requests | 0–4 ms |
+| Queue chunks of 8 FPL fetches | up to 19 ms |
+| Queue chunks of 4 uncompressed fetches | max 8 ms |
+
+- 19 ms is over the 10 ms limit. Cloudflare tolerated it, but we don't rely on that.
+- So we reduced `FETCH_BUDGET` to 4 and fetch with `Accept-Encoding: identity`, which brought the
+  queue chunks down to 8 ms.
+- A new Manager's full backfill (about 70 objects) takes 1.5–4 minutes, dominated by queue delivery
+  gaps. The loading screen shows rotating FPL quips rather than a misleading count.
+- One page load makes about 70 `/api/raw` requests, so the 100k requests a day on Free allows about
+  1,400 first-time loads a day. Repeat loads mostly hit the browser and edge cache.
+
 ### Runtime: one Worker (originally planned on Workers Paid, see above)
 
 - A single Cloudflare Worker serves three roles:
