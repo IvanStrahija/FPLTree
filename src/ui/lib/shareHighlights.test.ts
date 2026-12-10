@@ -83,7 +83,7 @@ describe("best call", () => {
   it("words a chip as 'Playing ...' with the points it added", () => {
     const n = chipNode("bboost");
     expect(n.deltaSeason).toBeLessThan(0);
-    expect(bestCallHighlight(n, data).line).toBe(`Playing Bench Boost \u00B7 +${Math.abs(n.deltaSeason)}`);
+    expect(bestCallHighlight(n, data).line).toBe(`Playing Bench Boost \u00B7 gained ${Math.abs(n.deltaSeason)} pts`);
     expect(bestCallHighlight(chipNode("3xc"), data).label).toBe("Playing Triple Captain");
   });
 });
