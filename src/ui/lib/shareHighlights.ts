@@ -12,7 +12,7 @@ import { buildBranches, playerName } from "./routes";
 export interface Highlight {
   /** "If I'd kept Kayode" */
   label: string;
-  /** "+4" or "saved 71 pts" */
+  /** "+4" or "gained 71 pts" */
   value: string;
   /** label and value on one line: "If I'd kept Kayode · +4" */
   line: string;
@@ -56,18 +56,18 @@ export function regretHighlight(n: ForkNode, data: TreeData): Highlight {
   return make(`If I'd skipped GW${d.gameweek}`, value, delta);
 }
 
-/** "Selling B.Fernandes for Palmer · saved 71 pts": the decision paid off (the alternative scored less). */
+/** "Selling B.Fernandes for Palmer · gained 71 pts": the decision paid off (the alternative scored less). */
 export function bestCallHighlight(n: ForkNode, data: TreeData): Highlight {
   const delta = n.deltaSeason;
-  const saved = Math.abs(delta);
+  const gained = Math.abs(delta);
   const set = wholeSet(n);
-  if (set) return make(`My GW${set.gameweek} transfers`, `${fmtDelta(saved)} vs not making them`, delta);
+  if (set) return make(`My GW${set.gameweek} transfers`, `gained ${gained} pts vs not making them`, delta);
   const d = n.decision;
-  if (d.kind === "chip") return make(`Playing ${CHIP_LABEL[d.chip]}`, fmtDelta(saved), delta);
+  if (d.kind === "chip") return make(`Playing ${CHIP_LABEL[d.chip]}`, `gained ${gained} pts`, delta);
   if (d.kind === "transfer") {
-    return make(`Selling ${playerName(data, d.transfer.playerOut)} for ${playerName(data, d.transfer.playerIn)}`, `saved ${saved} pts`, delta);
+    return make(`Selling ${playerName(data, d.transfer.playerOut)} for ${playerName(data, d.transfer.playerIn)}`, `gained ${gained} pts`, delta);
   }
-  return make(`My GW${d.gameweek} moves`, `saved ${saved} pts`, delta);
+  return make(`My GW${d.gameweek} moves`, `gained ${gained} pts`, delta);
 }
 
 /** The branch with the largest positive delta (first wins a tie), or null if none beat what you did. */

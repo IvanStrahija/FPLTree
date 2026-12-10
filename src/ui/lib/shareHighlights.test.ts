@@ -49,7 +49,7 @@ describe("biggest regret", () => {
 });
 
 describe("best call", () => {
-  it("is the branch that would have scored the least, and says what it saved", () => {
+  it("is the branch that would have scored the least, and says what it gained", () => {
     const n = pickBest(nodes)!;
     expect(n.deltaSeason).toBe(Math.min(...nodes.map((x) => x.deltaSeason)));
     expect(n.deltaSeason).toBeLessThan(0);
@@ -62,10 +62,10 @@ describe("best call", () => {
     expect(n).toBeDefined();
     expect(n.aliases.map((a) => a.decision.id)).toEqual(["ts:4"]); // "kept B.Fernandes = none of the GW4 transfers"
     const h = bestCallHighlight(n, data);
-    const saved = Math.abs(n.deltaSeason);
+    const gained = Math.abs(n.deltaSeason);
     expect(h.label).toBe("My GW4 transfers");
-    expect(h.value).toBe(`+${saved} vs not making them`);
-    expect(h.line).toBe(`My GW4 transfers \u00B7 +${saved} vs not making them`);
+    expect(h.value).toBe(`gained ${gained} pts vs not making them`);
+    expect(h.line).toBe(`My GW4 transfers \u00B7 gained ${gained} pts vs not making them`);
     // ... and it is what the card shows when that group is the top branch
     const m = shareModel(data, [n, ...nodes.filter((x) => x.deltaSeason > 0)]);
     expect(m.best?.line).toBe(h.line);
@@ -76,8 +76,8 @@ describe("best call", () => {
     expect(n.aliases).toEqual([]);
     const h = bestCallHighlight(n, data);
     expect(h.label).toMatch(/^Selling Tzolis for \S+/);
-    expect(h.value).toBe(`saved ${Math.abs(n.deltaSeason)} pts`);
-    expect(h.line).toBe(`${h.label} \u00B7 saved ${Math.abs(n.deltaSeason)} pts`);
+    expect(h.value).toBe(`gained ${Math.abs(n.deltaSeason)} pts`);
+    expect(h.line).toBe(`${h.label} \u00B7 gained ${Math.abs(n.deltaSeason)} pts`);
   });
 
   it("words a chip as 'Playing ...' with the points it added", () => {
