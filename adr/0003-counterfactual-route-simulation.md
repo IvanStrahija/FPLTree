@@ -27,12 +27,19 @@ Two naive approaches fail:
 The owner wants "a lot of branches". The tree is generous, but the binary explosion is avoided.
 
 - The **Actual Route** is the trunk.
-- **Eager first level.** For every Decision (each single transfer, each GW's whole transfer set,
-  and each chip), the engine eagerly computes one Divergent Route **per Replay Policy** (§2). It also
-  computes a Freeze Route from every GW, where the GW1 Freeze Route is the season baseline "never made
-  a transfer".
-  - Cost: about 2×(transfers + transfer GWs + chips) + 38 routes per Manager, roughly 100–200.
-  - Each route is a cheap pure computation (well under 1 ms), so this whole level is fine to compute.
+- **Eager first level.** The engine eagerly computes one Divergent Route per Decision:
+  - **Decisions** are:
+    - each single transfer (`t:{gw}:{out}>{in}`);
+    - each GW's whole transfer set, only when that GW has 2 or more transfers (`ts:{gw}`);
+    - each chip (`c:{gw}:{chip}`).
+  - Wildcard and Free Hit GWs have only the chip Decision, with no per-transfer Decisions.
+  - Transfer and Wildcard Decisions branch under **both Replay Policies** (§2).
+  - Bench Boost, Triple Captain and Free Hit don't change the permanent Squad, so they branch once.
+  - **Freeze Routes:**
+    - the baseline from the first GW ("never made a transfer");
+    - one from each later transfer GW that follows an earlier transfer GW. Any other start would
+      equal the baseline.
+  - Real example, the owner's test team ("Manager A" in fixtures), GW1–14: 17 Decisions give 37 branches, built in a few ms.
 - **Nested forks on demand.** Any Divergent Route can be forked again by reverting another
   Decision on it, which builds deeper levels.
   - Routes are memoised by **(Decision Set, Replay Policy)**, so the same counterfactual reached two
@@ -42,17 +49,17 @@ The owner wants "a lot of branches". The tree is generous, but the binary explos
 
 ### 2. Replay Policies: what happens to later real transfers on a Divergent Route
 
-Example: GW5 Salah→Palmer, GW9 Palmer→Saka, GW12 Gabriel→Saliba. Revert GW5.
+Example: GW5 Haaland→Isak, GW9 Isak→João Pedro, GW12 Calafiori→Van Hecke. Revert GW5.
 
 **Follow-the-slot (default).** The player you kept *stands in* for the player you would have bought.
 Later real transfers are re-mapped through these stand-ins.
 
-- In the example, GW9 becomes **Salah→Saka**, and GW12 happens as normal. The branch rejoins the
+- In the example, GW9 becomes **Haaland→João Pedro**, and GW12 happens as normal. The branch rejoins the
   real squad at GW9, so its Route Delta isolates exactly what the GW5 transfer was worth.
 - The engine keeps a stand-in map `actualPlayer → routePlayer`. When a real transfer sells
   `actualPlayer`, the route sells `standIn(actualPlayer)` instead.
 - **Rebuy collapses into a no-op.** If the re-mapped transfer would buy a player the route already
-  owns (e.g. a real GW9 Palmer→Salah becomes Salah→Salah), the transfer doesn't happen. The route
+  owns (e.g. a real GW9 Isak→Haaland becomes Haaland→Haaland), the transfer doesn't happen. The route
   then saves a free transfer or a hit.
 - **Illegal re-mapped transfers are Skipped Transfers.** A re-mapped transfer can fail on budget
   (the route's own selling prices, §6) or the 3-per-club limit (`game_settings.squad_team_limit`).
@@ -144,6 +151,56 @@ GW. `current[].points` is gross GW points (before hits), `event_transfers_cost` 
 `total_points` is the running total net of hits (verified: points 75, cost 4, total rises by 71). Any mismatch is a simulator bug, never "close enough".
 This is the primary regression test.
 
+## Implementation notes, verified against real data (2026-12-10)
+
+Verified on the owner's test team ("Manager A"), GW1–14, which includes Bench Boost GW1, Triple Captain GW3, Free Hit GW14
+and 13 transfers:
+
+- the reconciliation is exact (points, hits, running total);
+- the final-lineup multipliers equal FPL's in every GW;
+- the Actual Route's bank equals FPL's in every non-Free-Hit GW.
+
+The same check passes on a Snapshot built by the deployed ingestion path.
+
+- **Free Hit in the data.**
+  - `entry/{id}/transfers/` lists Free Hit transfers as **ordinary rows** (12 in GW14) with no chip
+    marker. Identify them through `history.chips[].event`.
+  - `history.current[gw].event_transfers` is 0 that GW, and `bank` is the Free Hit squad's bank.
+  - Free Hit rows never touch the permanent Squad, bank or purchase prices.
+- **A reverted Free Hit** plays the route's own permanent Squad that GW, with the route's
+  *previous-GW* chosen Lineup (same slots and captaincy). Free transfers still accrue +1 and none are
+  consumed.
+- **Stand-ins as a bijection.** The stand-in map is a bijection from the actual Squad to the route
+  Squad. A route's Lineup is the Manager's real chosen Lineup of that GW with each player mapped
+  through it, so slot inheritance includes captaincy. Freeze uses the same machinery, with every later
+  transfer skipped (reason `frozen`).
+- **Transfers are validated as a set.** A GW's re-mapped transfers are first validated together, as
+  FPL does. Only if the set is infeasible are they applied one by one, skipping on `budget` or
+  `club-limit`.
+  - Rebuys and transfers whose incoming player the route already owns are skipped as
+    `already-owned`, which saves the free transfer.
+  - Transfers belonging to the reverted Decision are dropped silently.
+- **Effective captain.** The captain multiplier goes to the captain if they're in the scoring XI,
+  otherwise to the vice-captain if they're in the scoring XI, otherwise to nobody.
+  `ScoredPick.slot` is the **final** slot after auto-subs.
+- **Auto-sub flags.** `can_auto_sub_out` equals `minutes == 0` and `can_auto_sub_in` equals
+  `minutes > 0` in all 9,267 live rows checked. The flags are preferred, with minutes as the fallback.
+- **Selling price.** The best proxy is the element-summary `value` of the same GW, which reproduced
+  10 of 11 real sales.
+  - So when a route sells the same player at the same purchase price as the Actual Route, it uses the
+    **real `element_out_cost`**. Otherwise it uses the formula.
+  - GW1 purchase prices are `value(GW1)`. They sum to exactly 1000 for Manager A.
+- **The hit cost is not in the API** (neither `game_settings` nor `game_config`). It's a per-season
+  constant in `src/snapshot/season-config.ts`.
+- **Unverified on real data, covered by synthetic tests only:**
+  - how a vice-captain takeover shows in `picks[].multiplier`;
+  - Wildcards;
+  - hits;
+  - the free-transfer cap at 5;
+  - free-transfer accrual in a Free Hit GW (+1 assumed).
+
+  Re-check each as soon as real data contains it.
+
 ## Consequences
 
 - Route totals are explainable: every point difference can be traced to a specific swapped player,
@@ -161,7 +218,7 @@ This is the primary regression test.
 - **Freeze as the only policy.** Kept as a second policy but not the default, because it mixes "that
   one transfer" with "all later decisions".
 - **Skip-if-impossible replay** (re-apply later transfers only if the exact sold player is owned).
-  Rejected: in the example above it never buys Saka, so the Route Delta mixes the GW5 decision with
+  Rejected: in the example above it never buys João Pedro, so the Route Delta mixes the GW5 decision with
   an unrelated missed transfer. Follow-the-slot isolates the decision instead.
 - **Re-optimising lineups/captain on counterfactual routes** — rejected for routes (it would credit
   the route with hindsight the manager never had); offered as a Lens instead.

@@ -14,5 +14,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["worker", "worker-configuration.d.ts"]
+  "include": ["worker", "src/snapshot", "src/engine", "src/client", "worker-configuration.d.ts"],
+  // Node-only test helpers (fs fixtures) belong to the engine/snapshot lanes, not to the Worker build.
+  "exclude": ["src/snapshot/fixture.ts", "src/snapshot/*.test.ts", "src/engine/*.test.ts", "src/engine/testing.ts"]
 }

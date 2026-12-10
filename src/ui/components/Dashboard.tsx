@@ -1,0 +1,75 @@
+import { useTreeView } from "../hooks/useTreeView";
+import type { TreeData } from "../model";
+import { BrandMark } from "./BrandMark";
+import { CumulativeChart } from "./CumulativeChart";
+import { DecisionList } from "./DecisionList";
+import { GwDetail } from "./GwDetail";
+import { SelectionTray } from "./SelectionTray";
+import { NoDecisions } from "./States";
+import { SummaryStrip } from "./SummaryStrip";
+import { TreeFilters } from "./TreeFilters";
+import { TreeView } from "./TreeView";
+import { ViewToggle } from "./ViewToggle";
+import type { AppView } from "./ViewToggle";
+import { WindowControl } from "./WindowControl";
+
+export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: () => void; onView: (v: AppView) => void }) {
+  const view = useTreeView(data);
+  const empty = data.decisions.length === 0;
+  const { manager } = data;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <BrandMark onClick={onHome} />
+        <div className="topbar__who">
+          <strong>{manager.teamName}</strong>
+          <span className="muted">
+            {manager.playerName} &middot; team {manager.id} &middot; {data.season} &middot; through GW{data.latestGw}
+          </span>
+        </div>
+        {data.isDemo && <span className="pill pill--demo" title="Real 2026/27 data for an anonymised team">Demo team</span>}
+        <ViewToggle view="analyst" onChange={onView} />
+        <button type="button" className="btn btn--ghost topbar__change" onClick={onHome}>
+          Change team
+        </button>
+      </header>
+
+      <div className={`layout${view.detail ? " has-detail" : ""}`}>
+        <main className="layout__main">
+          <SummaryStrip view={view} />
+
+          <section className="panel controls" aria-label="Comparison window and filters">
+            <WindowControl window={view.window} latestGw={data.latestGw} onChange={view.setWindow} />
+            {!empty && <TreeFilters view={view} />}
+          </section>
+
+          <section className="panel treepanel" aria-labelledby="tree-h">
+            <header className="panel__head">
+              <div>
+                <h2 id="tree-h" className="panel__title">
+                  Route tree
+                </h2>
+                <p className="panel__sub">
+                  The trunk is your season. Each branch is a decision undone and replayed to GW{data.latestGw}. Numbers on the trunk
+                  are GW points.
+                </p>
+              </div>
+            </header>
+            <TreeView view={view} />
+            {empty ? <NoDecisions /> : <SelectionTray view={view} />}
+          </section>
+
+          {!empty && <CumulativeChart view={view} />}
+          {!empty && <DecisionList view={view} />}
+
+          <footer className="foot">
+            Branches are simulated: later decisions are assumed unchanged, and Free Hit squads are not re-optimised. Points come
+            from FPL.
+          </footer>
+        </main>
+        <GwDetail view={view} />
+      </div>
+    </div>
+  );
+}

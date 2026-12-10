@@ -1,0 +1,195 @@
+import type { KeyboardEvent } from "react";
+import type { TreeData } from "../model";
+import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
+import type { StoryItem } from "../lib/story";
+import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
+
+const activate = (fn: () => void) => (e: KeyboardEvent) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    fn();
+  }
+};
+
+function Item({ item }: { item: StoryItem }) {
+  switch (item.kind) {
+    case "move":
+      return (
+        <li className="sb__move">
+          <span className="sb__out">{item.out}</span>
+          <i aria-label="out, in">&rarr;</i>
+          <span className="sb__in">{item.in}</span>
+        </li>
+      );
+    case "chip":
+      return (
+        <li className="sb__chip">
+          <b>{item.title}</b> {item.detail}
+        </li>
+      );
+    case "skip":
+      return (
+        <li className="sb__skip">
+          <span>
+            Skipped: {item.out} &rarr; {item.in}
+          </span>
+          <small>{item.why}</small>
+        </li>
+      );
+    case "hit":
+      return <li className="sb__hit">&minus;{item.points} pts hit</li>;
+    default:
+      return <li className="sb__note">{item.text}</li>;
+  }
+}
+
+/** The words on a connector: what happened at that gameweek. */
+export function StoryBubble({ bubble, branch }: { bubble: Bubble; branch?: boolean }) {
+  return (
+    <div className={`sb${branch ? " sb--branch" : ""}`} style={{ left: bubble.cx - bubble.w / 2, top: bubble.cy - bubble.h / 2, width: bubble.w, minHeight: bubble.h }}>
+      <h4>GW{bubble.gw}</h4>
+      <ul>
+        {bubble.items.map((it, i) => (
+          <Item key={i} item={it} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A collapsed branch: its question and where it would have ended, by the latest GW. */
+export function GhostCard({ b, data, hovered, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
+  const tone = toneOf(b.delta);
+  const { x, y, w, h } = b.ghost;
+  return (
+    <button
+      type="button"
+      className={`gc gc--${tone}${b.depth > 0 ? " gc--nested" : ""}${hovered ? " is-hover" : ""}`}
+      style={{ left: x, top: y, width: w, height: h }}
+      onClick={onToggle}
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
+      aria-label={`${b.node.label}: ${fmtDelta(b.delta)} points ${b.depth > 0 ? "vs this branch" : `by GW${data.latestGw}`}. Show the route`}
+    >
+      <span className="gc__q">{b.node.label}</span>
+      <span className="gc__delta">
+        <i aria-hidden>{toneGlyph(tone)}</i>{" "}
+        {b.depth > 0 ? (b.delta === 0 ? "Same as this branch" : `${fmtDelta(b.delta)} vs this branch`) : b.delta === 0 ? "Same result" : `${fmtDelta(b.delta)} pts`}
+      </span>
+      <span className="gc__sub">
+        {b.depth > 0 ? (
+          <>
+            {fmtDelta(b.deltaSeason)} vs your season &middot; ends on {fmtNum(b.total)}
+          </>
+        ) : (
+          <>
+            ends on {fmtNum(b.total)} vs your {fmtNum(data.actual.total)}
+          </>
+        )}
+      </span>
+      <span className="gc__go" aria-hidden>
+        See the route &rsaquo;
+      </span>
+    </button>
+  );
+}
+
+/** Title strip above an expanded branch row. */
+export function BranchLabel({ b, data, onToggle, onHover }: { b: BranchLayout; data: TreeData; onToggle: () => void; onHover: (on: boolean) => void }) {
+  const tone = toneOf(b.delta);
+  return (
+    <div className={`bl bl--${tone}`} style={{ left: b.label.x, top: b.label.y }} onPointerEnter={() => onHover(true)} onPointerLeave={() => onHover(false)}>
+      <b>{b.node.label}</b>
+      <span className={`delta delta--${tone}`}>
+        {toneGlyph(tone)} {b.depth > 0 ? `${fmtDelta(b.delta)} vs this branch` : `${fmtDelta(b.delta)} pts by GW${data.latestGw}`}
+      </span>
+      {b.depth > 0 && <small className="bl__season">{fmtDelta(b.deltaSeason)} vs your season</small>}
+      <small>Highlighted players differ from yours</small>
+      <button type="button" onClick={onToggle} aria-label="Collapse this branch">
+        Collapse &times;
+      </button>
+    </div>
+  );
+}
+
+export function MergePill({ x, y, gw, tone }: { x: number; y: number; gw: number; tone: string }) {
+  return (
+    <div className={`mp mp--${tone}`} style={{ left: x, top: y }}>
+      GW{gw} &middot; back on your squad
+    </div>
+  );
+}
+
+export function EndTag({ x, y, b, data }: { x: number; y: number; b: BranchLayout; data: TreeData }) {
+  const tone = toneOf(b.delta);
+  return (
+    <div className={`et et--${tone}`} style={{ left: x, top: y }}>
+      <span>ends GW{data.latestGw}</span>
+      <b>{fmtNum(b.total)} pts</b>
+      <em className={`delta delta--${tone}`}>
+        {toneGlyph(tone)} {fmtDelta(b.delta)}
+      </em>
+    </div>
+  );
+}
+
+export function ResultCard({ data, layout }: { data: TreeData; layout: CanvasLayout }) {
+  const r = layout.result;
+  return (
+    <section className="rc" style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
+      <span className="rc__eyebrow">Where you ended</span>
+      <b className="rc__total">{fmtNum(data.actual.total)}</b>
+      <span className="rc__unit">points after GW{data.latestGw}</span>
+      <p>
+        This is what you actually scored, after hits. The branches on the right show where each &ldquo;what if&rdquo; would have
+        left you.
+      </p>
+    </section>
+  );
+}
+
+export function EndingsList({
+  data,
+  layout,
+  hover,
+  onHover,
+  onPick,
+}: {
+  data: TreeData;
+  layout: CanvasLayout;
+  hover: string | null;
+  onHover: (id: string | null) => void;
+  onPick: (id: string) => void;
+}) {
+  const rows = layout.branches.filter((b) => b.depth === 0).sort((a, b) => b.delta - a.delta);
+  const l = layout.list;
+  return (
+    <section className="el" style={{ left: l.x, top: l.y, width: l.w, minHeight: l.h }}>
+      <h3>If you&rsquo;d done it differently</h3>
+      <p>How each route ended, by GW{data.latestGw}. Pick one to follow it.</p>
+      <ul>
+        {rows.map((b) => {
+          const tone = toneOf(b.delta);
+          return (
+            <li key={b.branch.id}>
+              <button
+                type="button"
+                className={hover === b.branch.id ? "is-hover" : ""}
+                onClick={() => onPick(b.branch.id)}
+                onPointerEnter={() => onHover(b.branch.id)}
+                onPointerLeave={() => onHover(null)}
+                onKeyDown={activate(() => onPick(b.branch.id))}
+              >
+                <span className={`delta delta--${tone}`}>
+                  {toneGlyph(tone)} {fmtDelta(b.delta)}
+                </span>
+                <span className="el__q">{b.node.label}</span>
+                <small>GW{b.branch.startGw}</small>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

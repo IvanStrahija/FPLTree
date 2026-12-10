@@ -28,7 +28,28 @@ Both plans allow 6 simultaneous outgoing connections and 128 MB of memory. D1 ca
 
 ## Decision
 
-### Runtime: one Worker, Workers Paid plan ($5/month)
+### Free-plan mode: the Worker moves bytes and never parses big JSON (2026-12-10, supersedes the "Paid" requirement below)
+
+The owner wants to run on the **Workers Free plan**. The binding limit there is 10 ms of CPU per
+invocation. I/O wait doesn't count, but `JSON.parse` of the 1.8 MB `bootstrap-static` or a 465 KB
+`live` response does. Therefore:
+
+- **Ingestion streams large FPL responses into R2 without parsing them.** That covers
+  `bootstrap-static`, `event/{gw}/live` and `element-summary`.
+  - Only small responses are parsed: entry, history, transfers, picks and `event-status`.
+  - GW finalisation is detected from `event-status/`, not from bootstrap.
+- **Ingestion runs in small batches.** Each queue message makes about 8 FPL fetches, then re-enqueues
+  the rest.
+- **The browser builds the Snapshot.**
+  - `GET /api/managers/:id/manifest` lists the raw objects.
+  - `GET /api/raw/<key>` streams each one from R2 with cache headers. `live` and `picks` are cached
+    as immutable; shared objects are edge-cached.
+  - The SPA assembles a `RawFplBundle`, then runs `buildSnapshot` and `buildTree` in a Web Worker.
+- **Cost:** a first visit downloads more (several MB raw, roughly 1 MB compressed). Worker CPU stays
+  around 1 ms per request whatever the plan. This is also the cheaper design on Paid, so we keep it
+  either way.
+
+### Runtime: one Worker (originally planned on Workers Paid, see above)
 
 - A single Cloudflare Worker serves three roles:
   1. **Static assets:** the SPA build, served through Workers Static Assets.
@@ -60,6 +81,18 @@ Both plans allow 6 simultaneous outgoing connections and 128 MB of memory. D1 ca
   (ADR 0003 §7) is the main test.
 
 ### Storage: D1 for structured data, R2 for raw API archives
+
+> **v1 simplification (2026-12-10).** The engine consumes a `Snapshot`, built by the pure mapper
+> `src/snapshot` from raw FPL JSON. So for v1:
+> - **R2** holds the raw responses plus a cached built Snapshot per Manager.
+> - **D1** holds only the index and status tables: archived GWs, known Managers, refresh state and
+>   raw-object bookkeeping.
+>
+> The normalised tables below are deferred until a cross-Manager query needs them.
+>
+> Resources created on 2026-12-10:
+> - D1 `fpltree` (id `4a2d36df-ffbf-43a1-8b17-6188537ba1c3`; an ID, not a credential);
+> - R2 bucket `fpltree-raw`.
 
 - **D1 (SQLite) through Drizzle ORM**, holding normalised, query-shaped data:
   - `season`

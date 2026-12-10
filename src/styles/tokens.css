@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+
+  /* pitch at night */
+  --bg: #0a1310;
+  --bg-2: #0e1a15;
+  --panel: #111f19;
+  --panel-2: #172a21;
+  --line: rgba(222, 240, 226, 0.1);
+  --line-2: rgba(222, 240, 226, 0.2);
+
+  --chalk: #eef3e4;
+  --muted: #92a99b;
+  --dim: #62786c;
+  --accent: #c6f36a;
+  --accent-ink: #11200a;
+
+  /* Route Delta: blue = the route beats your actual, orange = your actual beat it.
+     Different hue AND lightness steps, plus ▲/▼ and +/- signs everywhere, so it works without colour. */
+  --up: #54b9ff;
+  --up-soft: rgba(84, 185, 255, 0.16);
+  --down: #ff9340;
+  --down-soft: rgba(255, 147, 64, 0.16);
+
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Instrument Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --r-sm: 6px;
+  --r: 12px;
+  --r-lg: 18px;
+  --shadow: 0 18px 50px -24px rgba(0, 0, 0, 0.7);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

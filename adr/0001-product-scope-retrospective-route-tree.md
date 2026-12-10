@@ -30,6 +30,19 @@ The product is **purely retrospective**. Its single entry point is a Manager ID.
 
 It is usable **after every finished GW** (a partial tree to date), not only at season end.
 
+**Two levels of detail (owner's decision, 2026-12-10):**
+
+- **Default: simple canvas.** After entering a team ID, the visitor sees a calm, pannable canvas.
+  - It starts from their GW1 squad, drawn as an FPL-style pitch.
+  - The Actual Route continues as pitch cards at each Decision Point, each labelled with its
+    gameweek(s).
+  - Connectors say in plain words what happened ("GW4: Wirtz → Palmer", "GW3: Triple Captain").
+  - Branches ("If you'd kept Wirtz") end in a ghost card showing ± points. A click expands the
+    branch into its own path.
+  - Only Follow-the-slot routes appear here.
+- **Analyst view:** the data-heavy dashboard, one toggle away. It has filters, both Replay
+  Policies, the Comparison Window, the cumulative chart and the decision table.
+
 The site is public: a visitor enters their FPL team ID (the Manager ID) and gets their own tree.
 Clicking any GW on any Route opens a **GW detail view**:
 

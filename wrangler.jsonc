@@ -7,5 +7,48 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // Index + status tables (migrations/). Raw FPL data lives in R2 (ADR 0004 "v1 simplification").
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fpltree",
+      "database_id": "4a2d36df-ffbf-43a1-8b17-6188537ba1c3",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Raw FPL responses, copied as bytes and served via /api/raw/*. Key layout: worker/storage/keys.ts.
+  "r2_buckets": [{ "binding": "RAW", "bucket_name": "fpltree-raw" }],
+
+  // Ingestion fan-out. One message per consumer invocation and one invocation at a time, so FPL is
+  // called by at most one job at once. Raise max_concurrency only if FPL stays happy.
+  // Needs `wrangler queues create fpltree-ingest` (and fpltree-ingest-dlq) once per account.
+  "queues": {
+    "producers": [{ "binding": "INGEST", "queue": "fpltree-ingest" }],
+    "consumers": [
+      {
+        "queue": "fpltree-ingest",
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_concurrency": 1,
+        "max_retries": 4,
+        "retry_delay": 30,
+        "dead_letter_queue": "fpltree-ingest-dlq"
+      }
+    ]
+  },
+
+  // GW-finalisation watcher (ADR 0002 section 6).
+  "triggers": { "crons": ["*/30 * * * *"] },
+
+  // Public POST /api/managers/:id: per-client limit (approximate, per Cloudflare location).
+  "ratelimits": [
+    {
+      "name": "POST_LIMITER",
+      "namespace_id": "4101",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
 }

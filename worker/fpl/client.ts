@@ -2,7 +2,7 @@ const BASE = "https://fantasy.premierleague.com/api/";
 
 const ALLOWED: RegExp[] = [
   /^bootstrap-static\/$/,
-  /^fixtures\/$/,
+  /^fixtures\/\?event=\d+$/,
   /^event\/\d+\/live\/$/,
   /^event-status\/$/,
   /^element-summary\/\d+\/$/,
@@ -16,6 +16,9 @@ const HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   Accept: "application/json",
+  // Ask for an uncompressed body: decompressing gzip/brotli in the Worker costs CPU (the Free plan's
+  // binding limit is 10 ms per invocation), while the extra bytes only cost I/O time, which is free.
+  "Accept-Encoding": "identity",
 };
 
 export class DisallowedFplPathError extends Error {

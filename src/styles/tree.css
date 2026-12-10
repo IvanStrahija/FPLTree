@@ -1,0 +1,325 @@
+.tree {
+  position: relative;
+}
+.tree__scroll {
+  overflow-x: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--r);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.tree__svg {
+  display: block;
+  font-family: var(--body);
+}
+
+/* gameweek columns */
+.col--in {
+  fill: transparent;
+}
+.col--in[data-odd] {
+  fill: rgba(255, 255, 255, 0.022);
+}
+.col--out {
+  fill: rgba(0, 0, 0, 0.38);
+}
+.axis {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.axis--out {
+  fill: var(--dim);
+}
+.axis--title {
+  fill: var(--dim);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+/* trunk */
+.trunk__line {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.trunk__root {
+  fill: var(--chalk);
+}
+.trunk__node {
+  cursor: pointer;
+}
+.trunk__dot {
+  fill: var(--bg);
+  stroke: var(--chalk);
+  stroke-width: 2.2;
+  transition: fill 0.15s, stroke-width 0.15s;
+}
+.trunk__node:hover .trunk__dot,
+.trunk__dot.is-open {
+  fill: var(--chalk);
+}
+.trunk__node:hover .trunk__pts,
+.trunk__dot.is-open + .trunk__pts {
+  fill: #14201a;
+}
+.trunk__node:focus-visible .trunk__dot {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+.trunk__pts {
+  fill: var(--chalk);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.trunk__title {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.trunk__total {
+  fill: var(--chalk);
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 700;
+}
+.tree__svg .muted {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* decision points */
+.fork {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+.tag rect {
+  fill: var(--panel-2);
+  stroke: rgba(198, 243, 106, 0.55);
+}
+.tag text {
+  fill: var(--accent);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.toggle {
+  cursor: pointer;
+}
+.toggle rect {
+  fill: var(--bg);
+  stroke: var(--line-2);
+  transition: stroke 0.15s, fill 0.15s;
+}
+.toggle text {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.toggle:hover rect,
+.toggle:focus-visible rect {
+  stroke: var(--chalk);
+}
+.toggle.is-collapsed rect {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.toggle.is-collapsed text {
+  fill: var(--accent-ink);
+}
+
+/* branches */
+.branch {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.18s;
+  --c: var(--muted);
+}
+.branch--up {
+  --c: var(--up);
+}
+.branch--down {
+  --c: var(--down);
+}
+.branch--flat {
+  --c: var(--muted);
+}
+.branch__line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-width 0.15s;
+}
+.branch--freeze .branch__line {
+  stroke-dasharray: 7 4.5;
+}
+.branch__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.branch__halo {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.branch__leader {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.2;
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.branch__dot {
+  fill: var(--c);
+  stroke: var(--bg-2);
+  stroke-width: 1.2;
+  transition: r 0.12s;
+}
+.branch__hitdot {
+  fill: transparent;
+  cursor: pointer;
+}
+.branch__node:hover .branch__dot {
+  r: 5.5;
+  fill: var(--chalk);
+}
+.branch__name {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--bg-2);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.branch__pill {
+  fill: transparent;
+  transition: fill 0.15s;
+}
+.branch--up .branch__pill {
+  stroke: transparent;
+}
+.branch__delta {
+  fill: var(--c);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.branch__total {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.tree__svg.has-focus .branch:not(.is-selected):not(.is-hover) {
+  opacity: 0.3;
+}
+.branch.is-hover .branch__line,
+.branch.is-selected .branch__line {
+  stroke-width: 3.2;
+}
+.branch.is-hover .branch__name,
+.branch.is-selected .branch__name {
+  fill: var(--chalk);
+  font-weight: 600;
+}
+.branch.is-hover .branch__pill,
+.branch.is-selected .branch__pill {
+  fill: color-mix(in srgb, var(--c) 18%, transparent);
+}
+.branch.is-hover .branch__total,
+.branch.is-selected .branch__total {
+  fill: var(--chalk);
+}
+.branch:focus-visible .branch__line {
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+
+.tree__foot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend b {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.legend__swatch {
+  width: 20px;
+  height: 0;
+  border-top: 3px solid;
+  border-radius: 2px;
+}
+.legend__swatch--up {
+  border-color: var(--up);
+}
+.legend__swatch--down {
+  border-color: var(--down);
+}
+.legend__swatch--freeze {
+  border-color: var(--muted);
+  border-top-style: dashed;
+}
+.legend li:nth-child(1) b {
+  color: var(--up);
+}
+.legend li:nth-child(2) b {
+  color: var(--down);
+}
+.tree__swipe {
+  display: none;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+@media (max-width: 900px) {
+  .tree__swipe {
+    display: block;
+  }
+}
+.tree__none {
+  position: absolute;
+  inset: 90px 0 auto;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 10px 16px;
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  font-size: 14px;
+}

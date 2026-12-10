@@ -20,6 +20,49 @@ npm run typecheck
 npm run deploy   # build + wrangler deploy (needs wrangler login or CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)
 ```
 
+### Data layer (D1 + R2 + Queue + cron), locally
+
+```sh
+npx wrangler d1 migrations apply fpltree --local   # once, and after adding a migration
+npm run dev -- --port 5180 --strictPort            # add --bypass-lock if another Vite dev server is running
+
+curl -XPOST localhost:5180/api/managers/<team-id>      # register a Manager: 202 {status:"pending"}, backfill enqueued
+curl localhost:5180/cdn-cgi/handler/scheduled      # run the cron: archives final GWs, fans refreshes out
+curl localhost:5180/api/managers/<team-id>             # status + progress; "ready" when synced
+curl localhost:5180/api/managers/<team-id>/manifest    # raw object paths for the browser (409 until ready)
+curl localhost:5180/api/raw/2026-27/live/3.json    # one raw object, streamed from R2
+
+# end-to-end check once "ready": download the bundle, build the Snapshot, reconcile against FPL (must be [])
+E2E_BASE=http://localhost:5180 E2E_MANAGER=<team-id> npx vitest run src/client/e2e
+```
+
+- Queue messages are consumed automatically by the dev server (Miniflare). The consumer works in
+  chunks and re-enqueues itself, so a backfill takes a few seconds (messages are delayed ~5 s).
+- Running a second dev server next to another one? Give it its own Vite cache:
+  `VITE_CACHE_DIR=node_modules/.vite-e2e npm run dev -- --port 5180 --strictPort`.
+- Use `localhost`, not `127.0.0.1`: the dev server binds IPv6.
+- A new Manager waits for GWs to be archived. Locally nothing runs the cron on its own, so hit the
+  `scheduled` URL above once (the first sync also enqueues an archive after ~20 s).
+- Local state (D1 SQLite, R2 objects, queue) lives in `.wrangler/state/` (gitignored). Delete that
+  folder to reset, then re-apply the migration. Browse it with `e` + enter in the dev terminal (Local Explorer).
+- R2 key layout and ingestion rules: `worker/storage/keys.ts`, `worker/ingest/`.
+
+### Free plan
+
+The Worker runs on the Cloudflare Workers **Free** plan (10 ms CPU, 50 fetches per invocation). So it
+never parses or builds large JSON. It moves bytes:
+
+- FPL responses (bootstrap-static 1.8 MB, live 465 KB, element-summary) are copied into R2 as raw bytes
+  and served back by `GET /api/raw/<key>`. Only tiny ones are parsed (entry, history, transfers,
+  picks, event-status, fixtures?event=N).
+- The browser downloads the objects listed in `GET /api/managers/:id/manifest` (`src/client/loadBundle.ts`),
+  then builds the Snapshot and the tree itself (`src/snapshot`, `src/engine`).
+- A GW counts as final when `event-status/` shows every row `bonus_added` with `leagues: "Updated"` and
+  `fixtures/?event=N` shows every fixture finished. Queue and cron invocations make at most `FETCH_BUDGET`
+  (8) FPL fetches and re-enqueue the rest.
+- Free also caps Worker requests at 100,000 per day, and one team load is about 100 `/api/raw` requests,
+  so plan on roughly 1,000 loads a day. Upgrading to Paid lifts this; so would serving R2 through a public bucket domain.
+
 When you run locally, the FPL API is called from your own machine. Deployed, it's called from
 Cloudflare's network, which FPL accepts (verified 2026-12-10).
 
