@@ -24,8 +24,10 @@ interface Props {
   /** Not on the highlighted path: faded. */
   dim?: boolean;
   branch?: boolean;
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
+  /** Sits in the page flow (the phone layout) instead of being placed on the canvas. */
+  flow?: boolean;
   onOpen: () => void;
 }
 
@@ -48,7 +50,7 @@ function Tile({ pick, data, points, mult, captain, vice, isNew }: { pick: Scored
 }
 
 /** An FPL-style pitch: GK at the top, then DEF, MID, FWD, with the bench underneath. */
-export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChip, isOpen, root, scale, dim, branch, x, y, onOpen }: Props) {
+export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChip, isOpen, root, scale, dim, branch, x, y, flow, onOpen }: Props) {
   const first = seg.gws[0];
   const single = seg.gws.length === 1;
   const sorted = [...first.lineup].sort((a, b) => a.chosenSlot - b.chosenSlot);
@@ -81,8 +83,8 @@ export const PitchCard = memo(function PitchCard({ data, seg, differs, missedChi
 
   return (
     <article
-      className={`pc${isOpen ? " is-open" : ""}${root ? " pc--root" : ""}${branch ? " pc--branch" : " pc--trunk"}${dim ? " is-dim" : ""}`}
-      style={{ left: x, top: y, width: BASE_W * scale, height: BASE_H * scale, ["--s" as string]: scale }}
+      className={`pc${flow ? " pc--flow" : ""}${isOpen ? " is-open" : ""}${root ? " pc--root" : ""}${branch ? " pc--branch" : " pc--trunk"}${dim ? " is-dim" : ""}`}
+      style={{ ...(flow ? {} : { left: x, top: y }), width: BASE_W * scale, height: BASE_H * scale, ["--s" as string]: scale }}
       role="button"
       tabIndex={0}
       aria-label={`${gwLabel} squad, ${total} points. Open details`}

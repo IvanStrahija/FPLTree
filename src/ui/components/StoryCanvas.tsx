@@ -4,10 +4,12 @@ import { usePanZoom } from "../hooks/usePanZoom";
 import type { TreeView } from "../hooks/useTreeView";
 import { buildCanvas, columnIndexForGw, focusRectFor, TRUNK_H, TRUNK_W } from "../lib/canvasLayout";
 import type { CardPos } from "../lib/canvasLayout";
-import { childForks, rootNodes } from "../lib/forks";
 import type { ForkNode } from "../lib/forks";
+import { useForkTree } from "../hooks/useForkTree";
 import { toneOf } from "../lib/format";
+import { BranchesDrawer } from "./BranchesDrawer";
 import { GwStrip } from "./GwStrip";
+import { Minimap } from "./Minimap";
 import { PitchCard } from "./PitchCard";
 import { Shirt, ShirtDefs } from "./Shirt";
 import { BranchLabel, EndTag, EndingsList, GhostCard, MergePill, OverlapNoteView, ResultCard, StoryBubble } from "./StoryBits";
@@ -29,23 +31,16 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
   const [dockOpen, setDockOpen] = useState(false);
   const pendingFocus = useRef<string | null>(null);
   const stepRef = useRef<(dir: -1 | 1) => void>(() => undefined);
-  const { viewportRef, worldRef, fitRect, zoomBy } = usePanZoom({ onStep: (d) => stepRef.current(d) });
+  const { viewportRef, worldRef, view: viewRef, fitRect, zoomBy, subscribe, panToWorld, getSize } = usePanZoom({ onStep: (d) => stepRef.current(d) });
+  const [branchesOpen, setBranchesOpen] = useState(false);
+  const getView = useCallback(() => viewRef.current, [viewRef]);
   /** Space kept clear on the right for the zoom controls (they sit at the bottom instead on phones). */
   const safeRight = useCallback(() => ((viewportRef.current?.clientWidth ?? 1000) > 700 ? 84 : 0), [viewportRef]);
   /** The zoom dock is a bar along the bottom on phones; on desktop keep clear of the hint pill. */
   const safeBottom = useCallback(() => ((viewportRef.current?.clientWidth ?? 1000) > 700 ? 36 : 64), [viewportRef]);
 
-  const roots = useMemo(() => rootNodes(data, view.branches), [data, view.branches]);
   // Forks of an expanded branch are simulated lazily (engine simulate(), memoised) and cached per node.
-  const childCache = useMemo(() => new Map<string, ForkNode[]>(), []);
-  const childrenOf = useCallback(
-    (n: ForkNode) => {
-      let kids = childCache.get(n.id);
-      if (!kids) childCache.set(n.id, (kids = childForks(data, n)));
-      return kids;
-    },
-    [data, childCache],
-  );
+  const { roots, childrenOf } = useForkTree(view);
   const layout = useMemo(() => buildCanvas(data, roots, expanded, childrenOf), [data, roots, expanded, childrenOf]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -108,8 +103,16 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
 
   // Left/right arrows step between Decision Points (trunk cards).
   stepRef.current = (dir) => {
-    const segs = layoutRef.current.columns.map((c) => c.seg);
-    const cur = gw === null ? -1 : columnIndexForGw(segs, gw);
+    const l = layoutRef.current;
+    const segs = l.columns.map((c) => c.seg);
+    let cur: number;
+    if (gw !== null) cur = columnIndexForGw(segs, gw);
+    else {
+      // no GW focused: step from the card being read, a third of the way across the screen
+      const v = viewRef.current;
+      const at = (getSize().w * 0.3 - v.x) / v.k;
+      cur = l.columns.reduce((best, c, i) => (Math.abs(c.x + TRUNK_W / 2 - at) < Math.abs(l.columns[best].x + TRUNK_W / 2 - at) ? i : best), 0);
+    }
     const next = Math.max(0, Math.min(segs.length - 1, cur + dir));
     onGw(segs[next].from);
   };
@@ -279,7 +282,27 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
         </div>
       </div>
 
-      <GwStrip latestGw={data.latestGw} segments={segs} active={gw} onPick={(g) => onGw(g)} />
+      <GwStrip
+        latestGw={data.latestGw}
+        segments={segs}
+        active={gw}
+        onPick={(g) => onGw(g)}
+        onStep={(d) => stepRef.current(d)}
+        onBranches={() => setBranchesOpen(true)}
+      />
+      <Minimap layout={layout} subscribe={subscribe} getView={getView} getSize={getSize} onCenter={(w) => panToWorld(w, false)} />
+      {branchesOpen && (
+        <BranchesDrawer
+          nodes={roots}
+          open={expanded}
+          onPick={pick}
+          onCollapseAll={() => {
+            setExpanded(new Set());
+            setActive(null);
+          }}
+          onClose={() => setBranchesOpen(false)}
+        />
+      )}
 
       <div className={`canvas__hint${hint ? "" : " is-gone"}`} aria-hidden={!hint}>
         <Shirt club={undefined} position="MID" size={22} />

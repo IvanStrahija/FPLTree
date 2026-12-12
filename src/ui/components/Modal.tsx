@@ -11,13 +11,15 @@ interface Props {
   children: ReactNode;
   /** A wider box (the share card preview). */
   wide?: boolean;
+  /** A drawer from the right on desktop, a bottom sheet on phones (the branches list). */
+  side?: boolean;
 }
 
 /**
  * An accessible modal: Esc and a click on the backdrop close it, Tab stays inside it, and focus goes back
  * to whatever opened it. Rendered in a portal so a transformed ancestor (the canvas) can't clip it.
  */
-export function Modal({ title, titleId, onClose, children, wide }: Props) {
+export function Modal({ title, titleId, onClose, children, wide, side }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -55,8 +57,8 @@ export function Modal({ title, titleId, onClose, children, wide }: Props) {
   }, []);
 
   return createPortal(
-    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} className={`modal__box${wide ? " modal__box--wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div className={`modal${side ? " modal--side" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={box} className={`modal__box${wide ? " modal__box--wide" : ""}${side ? " modal__box--side" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="modal__head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal__close iconbtn" onClick={onClose} aria-label={`Close ${title}`}>

@@ -4,6 +4,7 @@ import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { hasKnockOns, laterSummary } from "../lib/knockons";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
+import type { ForkNode } from "../lib/forks";
 
 const activate = (fn: () => void) => (e: KeyboardEvent) => {
   if (e.key === "Enter" || e.key === " ") {
@@ -44,23 +45,32 @@ function Item({ item }: { item: StoryItem }) {
   }
 }
 
+/** The words of a connector bubble: what happened at that gameweek. */
+export function BubbleBody({ gw, items }: { gw: number; items: StoryItem[] }) {
+  return (
+    <>
+      <h4>GW{gw}</h4>
+      <ul>
+        {items.map((it, i) => (
+          <Item key={i} item={it} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** The words on a connector: what happened at that gameweek. */
 export function StoryBubble({ bubble, branch }: { bubble: Bubble; branch?: boolean }) {
   return (
     <div className={`sb${branch ? " sb--branch" : ""}`} style={{ left: bubble.cx - bubble.w / 2, top: bubble.cy - bubble.h / 2, width: bubble.w, minHeight: bubble.h }}>
-      <h4>GW{bubble.gw}</h4>
-      <ul>
-        {bubble.items.map((it, i) => (
-          <Item key={i} item={it} />
-        ))}
-      </ul>
+      <BubbleBody gw={bubble.gw} items={bubble.items} />
     </div>
   );
 }
 
 /** "Also blocked: ..." lines, in plain words. `short` leaves the later ones as a count. */
-function Blocked({ b, inline }: { b: BranchLayout; inline?: boolean }) {
-  const k = b.node.blocked;
+export function Blocked({ node, inline }: { node: ForkNode; inline?: boolean }) {
+  const k = node.blocked;
   if (!hasKnockOns(k)) return null;
   const later = laterSummary(k);
   if (inline) {
@@ -116,7 +126,7 @@ export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: Bra
           </>
         )}
       </span>
-      <Blocked b={b} />
+      <Blocked node={b.node} />
       <span className="gc__go" aria-hidden>
         See the route &rsaquo;
       </span>
@@ -145,7 +155,7 @@ export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayo
           Collapse &times;
         </button>
       </div>
-      <Blocked b={b} inline />
+      <Blocked node={b.node} inline />
     </div>
   );
 }
