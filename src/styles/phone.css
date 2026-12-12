@@ -1,0 +1,474 @@
+/* ---------- phone Story: one centred trunk, branches as arrows, routes as columns ---------- */
+.vroot {
+  --vstick-h: 56px;
+  position: relative;
+}
+/* the sticky stack under the header: where you are on this route, then the GW bar */
+.vstick {
+  position: sticky;
+  top: 58px;
+  z-index: 13;
+  background: rgba(10, 19, 16, 0.97);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.vrbar {
+  --c: var(--muted);
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 8px;
+  border-bottom: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 11%, transparent);
+}
+.vrbar--up {
+  --c: var(--up);
+}
+.vrbar--down {
+  --c: var(--down);
+}
+.vrbar__back {
+  justify-self: start;
+  min-height: 44px;
+  margin: -6px 0 -4px -6px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--chalk);
+  font-size: 16px;
+  font-weight: 700;
+}
+.vrbar__back:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+.vrbar__title {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  min-width: 0;
+}
+.vrbar__title b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 16px;
+}
+.vrbar__title .delta {
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.vrbar__trail {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.vrbar__trail::-webkit-scrollbar {
+  display: none;
+}
+.vrbar__trail span + span::before {
+  content: "\203A";
+  margin-right: 4px;
+  color: var(--dim);
+}
+.vrbar__trail span:last-child {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.vnav__pill.is-off {
+  opacity: 0.4;
+}
+
+/* screens slide: a route opens from the side of its arrow, and goes back the same way */
+.vstage {
+  position: relative;
+  overflow-x: clip;
+  min-height: 70vh;
+}
+.vscreen {
+  position: relative;
+}
+.vscreen--in-left {
+  animation: vslide-in-left 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.vscreen--in-right {
+  animation: vslide-in-right 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.vscreen--out-left,
+.vscreen--out-right {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.vscreen--out-left {
+  animation: vslide-out-left 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.vscreen--out-right {
+  animation: vslide-out-right 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes vslide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes vslide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes vslide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes vslide-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vscreen--in-left,
+  .vscreen--in-right,
+  .vscreen--out-left,
+  .vscreen--out-right {
+    animation: none;
+  }
+  .vscreen--out-left,
+  .vscreen--out-right {
+    display: none;
+  }
+}
+
+/* a screen: the centred trunk with cards, bubbles and arrows on it */
+.vs {
+  padding: 12px 12px 90px;
+}
+.vs__col {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.vs__col::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  bottom: 56px;
+  width: 12px;
+  margin-left: -6px;
+  border-radius: 6px;
+  background: #f6fbe9;
+  box-shadow: 0 0 16px rgba(246, 251, 233, 0.25);
+}
+.vcard {
+  position: relative;
+  z-index: 1;
+  margin: 16px 0;
+  scroll-margin-top: calc(58px + var(--vstick-h) + 8px);
+}
+.pc--flow {
+  position: relative;
+  display: block;
+  margin: 0 auto;
+}
+.pc--flow:hover {
+  transform: none;
+}
+.pc--flow .pt__name {
+  font-size: 12.5px;
+}
+.pc--flow .pt__pts {
+  font-size: 13px;
+}
+.vbub {
+  position: relative;
+  z-index: 1;
+  left: auto;
+  top: auto;
+  width: min(100%, 330px);
+  margin: 10px 0;
+  font-size: 14px;
+}
+.vbub li {
+  min-height: 24px;
+}
+
+/* the arrows: minus points down-left, plus points down-right */
+.vfan {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 2px 0 4px;
+}
+.vfan__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.varrow {
+  --c: var(--muted);
+  position: relative;
+  display: block;
+  width: calc(100% - 8px);
+  height: 80px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.varrow--left {
+  --c: var(--down);
+  margin-right: 8px;
+}
+.varrow--right {
+  --c: var(--up);
+  margin-left: 8px;
+}
+.varrow--flat {
+  --c: var(--muted);
+}
+.varrow__svg {
+  position: absolute;
+  top: 6px;
+  width: 62px;
+  height: 48px;
+  overflow: visible;
+}
+.varrow--left .varrow__svg {
+  right: 0;
+}
+.varrow--right .varrow__svg {
+  left: 0;
+  transform: scaleX(-1);
+}
+.varrow__line,
+.varrow__head {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.varrow__delta {
+  position: absolute;
+  top: -2px;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--c);
+  font-family: var(--mono);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.varrow__delta i {
+  font-style: normal;
+  font-size: 13px;
+}
+.varrow--left .varrow__delta {
+  right: 40px;
+}
+.varrow--right .varrow__delta {
+  left: 40px;
+}
+.varrow__q {
+  position: absolute;
+  top: 30px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--chalk);
+  overflow-wrap: anywhere;
+}
+.varrow--left .varrow__q {
+  right: 70px;
+  left: 0;
+  text-align: right;
+}
+.varrow--right .varrow__q {
+  left: 70px;
+  right: 0;
+  text-align: left;
+}
+.varrow:active .varrow__line,
+.varrow:active .varrow__head {
+  stroke-width: 6;
+}
+.varrow:active .varrow__q {
+  text-decoration: underline;
+}
+.vfan__foot {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.vfan__info {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.vfan__info::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.vfan__note {
+  max-width: 290px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #1b2f24;
+  border: 1px solid var(--line-2);
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--chalk);
+  text-align: center;
+}
+
+/* where a route starts */
+.vintro {
+  --c: var(--muted);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 4px 0 20px;
+  padding: 14px 14px 16px;
+  border-radius: 18px;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, #0d1913);
+  text-align: center;
+}
+.vintro--up {
+  --c: var(--up);
+}
+.vintro--down {
+  --c: var(--down);
+}
+.vintro__eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vintro h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 21px;
+  line-height: 1.15;
+}
+.vintro p {
+  margin: 0;
+}
+.vintro .delta {
+  font-size: 18px;
+}
+.vintro__sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+.vintro .bl__blocked {
+  white-space: normal;
+  font-size: 12.5px;
+}
+
+/* where a screen ends */
+.vresult,
+.vend {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(100%, 336px);
+  margin: 18px 0 0;
+  padding: 24px 22px 26px;
+  border-radius: 24px;
+  text-align: center;
+  box-shadow: 0 24px 50px -22px rgba(0, 0, 0, 0.75);
+  scroll-margin-top: calc(58px + var(--vstick-h) + 8px);
+}
+.vresult {
+  background: var(--chalk);
+  color: #14201a;
+}
+.vresult__eyebrow,
+.vend__eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #4b5e53;
+}
+.vresult__total {
+  font-family: var(--display);
+  font-size: 84px;
+  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.vresult__unit {
+  font-weight: 600;
+}
+.vend {
+  --c: var(--muted);
+  background: #101e17;
+  border: 2px dashed var(--c);
+}
+.vend--up {
+  --c: var(--up);
+}
+.vend--down {
+  --c: var(--down);
+}
+.vend__eyebrow {
+  color: var(--muted);
+}
+.vend__total {
+  font-family: var(--display);
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.vend__unit {
+  color: var(--muted);
+  font-weight: 600;
+}
+.vend .delta {
+  font-style: normal;
+  font-size: 16px;
+  white-space: normal;
+}

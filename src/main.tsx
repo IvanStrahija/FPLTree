@@ -11,6 +11,7 @@ import "./styles/panels.css";
 import "./styles/canvas.css";
 import "./styles/chrome.css";
 import "./styles/vertical.css";
+import "./styles/phone.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
