@@ -57,7 +57,8 @@ export function useTeamParam() {
     const url = new URL(window.location.href);
     if (gw === null) url.searchParams.delete("gw");
     else url.searchParams.set("gw", String(gw));
-    window.history.replaceState(null, "", url);
+    // keep history.state: the phone Story stores its trail of opened routes there
+    window.history.replaceState(window.history.state, "", url);
     setState(read());
   }, []);
   return { team: state.team, view: state.view, gw: state.gw, go, setView, setGw };

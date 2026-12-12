@@ -1,11 +1,12 @@
-// The phone layout: the same story, read top to bottom with normal page scrolling.
+// The phone layout: a single trunk down the middle of the page, read top to bottom with normal page scrolling.
 //
-//   trunk:   [GW1 card] ... [bubble] [branches at that Decision Point] [card] ... [total]
-//   branch:  header, then its own cards and bubbles (a thread-style sub-timeline) and, at the bubble where a
-//            fork leaves it, its nested forks. A route is opened inline up to two levels deep; anything deeper
-//            opens as its own full-screen route view, whose root counts as level 0 again.
+// Every route is a "screen": your season, or any branch opened from it. A screen is a column of pitch cards and
+// connector bubbles on one centred line. Where the owner made a decision, small arrows leave the line: down-left
+// (orange) for a route that would have scored LESS, down-right (blue) for one that would have scored MORE. A branch
+// shows nothing but its arrow until the arrow is tapped; then that route opens as its own screen (a trail of them
+// when you keep branching), instead of being drawn inline.
 //
-// This file is pure: it turns TreeData + the visible forks into a list of blocks the components render.
+// This file is pure: it turns TreeData + the forks into the blocks a screen renders.
 
 import type { GameweekId } from "../../engine/types";
 import type { TreeData } from "../model";
@@ -16,21 +17,17 @@ import type { Segment } from "./segments";
 import { storyItems } from "./story";
 import type { StoryItem } from "./story";
 
-/** Levels opened inline (1 = a branch off the trunk, 2 = a fork of it). Level 3 opens as a route view. */
-export const MAX_INLINE_LEVEL = 2;
-/** More than this many branches at one Decision Point become a swipeable row instead of a stack. */
-export const SWIPE_FROM = 4;
+export type ArrowSide = "left" | "right";
+
+/** Left for a route that would have scored less (minus points), right for one that would have scored more (or the same). */
+export const arrowSide = (delta: number): ArrowSide => (delta < 0 ? "left" : "right");
 
 export interface VCard {
   type: "card";
   key: string;
   seg: Segment;
-  /** "actual" for the trunk, otherwise the branch's route id. */
+  /** "actual" for your season, otherwise the route's id. */
   routeId: string;
-  /** Branch the card belongs to (undefined on the trunk). */
-  branchId?: string;
-  /** Indent level of the thread it sits in (0 = the trunk). */
-  level: number;
 }
 
 export interface VBubble {
@@ -38,148 +35,117 @@ export interface VBubble {
   key: string;
   gw: GameweekId;
   items: StoryItem[];
-  level: number;
 }
 
-export interface VBranch {
-  node: ForkNode;
-  /** 1 for a branch off the trunk (or off a route view's root), 2 for a fork of it, ... */
-  level: number;
-  expanded: boolean;
-  /** Opens in place. False from level 3 on: those open as a route view. */
-  inline: boolean;
-  body: VBody | null;
-}
-
-export interface VGroup {
-  type: "group";
+/** The arrows leaving the trunk at one Decision Point. */
+export interface VFan {
+  type: "fan";
   key: string;
-  /** The Decision Point (GW) the branches leave from. */
   gw: GameweekId;
   parentId: string | null;
-  level: number;
-  items: VBranch[];
-  /** "These overlap..." note: shown when 2+ branches leave from the same point. */
+  /** Routes that would have scored less, biggest loss first. */
+  left: ForkNode[];
+  /** Routes that would have scored more (or the same), biggest gain first. */
+  right: ForkNode[];
+  /** 2+ arrows here: they overlap, so it gets the small info icon. */
   note: boolean;
-  /** Many branches: a swipeable row instead of a stack. */
-  swipe: boolean;
 }
 
-export type VBlock = VCard | VBubble | VGroup;
+export type VBlock = VCard | VBubble | VFan;
 
-export interface VBody {
-  blocks: VBlock[];
-  /** How the route ends: back on its parent at a GW, or on its own total. */
-  end: { kind: "rejoin"; gw: GameweekId } | { kind: "end"; gw: GameweekId };
-}
+export type VEnd = { kind: "result" } | { kind: "rejoin"; gw: GameweekId } | { kind: "end"; gw: GameweekId };
 
-export interface VerticalModel {
+export interface VScreen {
+  /** "season" or the route's id. */
+  id: string;
+  node: ForkNode | null;
   segments: Segment[];
-  /** The trunk, top to bottom (the result card is drawn after the last block). */
   blocks: VBlock[];
+  end: VEnd;
+  /** First and last GW the screen covers. */
+  firstGw: GameweekId;
+  lastGw: GameweekId;
 }
 
-export const groupFlags = (count: number): { note: boolean; swipe: boolean } => ({ note: count >= 2, swipe: count > SWIPE_FROM });
-
-/** Px a thread's cards are pushed in from the trunk column: nothing on the trunk, then 18 per level (+8 for the thread's own margin). */
-export const indentFor = (level: number): number => (level <= 0 ? 0 : level * 18 + 8);
-
-function bodyFor(
-  data: TreeData,
-  node: ForkNode,
-  level: number,
-  expanded: ReadonlySet<string>,
-  childrenOf: (n: ForkNode) => ForkNode[],
-): VBody {
-  const last = node.mergeGw ? node.mergeGw - 1 : data.latestGw;
-  const segs = segmentsOf(node.route, node.startGw, last);
-  const kids = childrenOf(node);
-  const blocks: VBlock[] = [];
-  segs.forEach((seg, j) => {
-    if (j > 0) {
-      blocks.push({ type: "bubble", key: `${node.id}:b${seg.from}`, gw: seg.from, level, items: storyItems(seg.gws[0], segs[j - 1].gws.at(-1), data) });
-      const here = kids.filter((k) => (segs.findIndex((s) => k.startGw >= s.from && k.startGw <= s.to) === j));
-      if (here.length > 0) blocks.push(groupOf(data, here, node.id, seg.from, level + 1, expanded, childrenOf));
-    }
-    blocks.push({ type: "card", key: `${node.id}@${seg.from}`, seg, routeId: node.id, branchId: node.id, level });
-  });
-  return { blocks, end: node.mergeGw ? { kind: "rejoin", gw: node.mergeGw } : { kind: "end", gw: data.latestGw } };
+/** Split forks into the two sides of the trunk. */
+export function splitBySide(nodes: ForkNode[]): { left: ForkNode[]; right: ForkNode[] } {
+  const left = nodes.filter((n) => arrowSide(n.deltaParent) === "left").sort((a, b) => a.deltaParent - b.deltaParent);
+  const right = nodes.filter((n) => arrowSide(n.deltaParent) === "right").sort((a, b) => b.deltaParent - a.deltaParent);
+  return { left, right };
 }
 
-function groupOf(
-  data: TreeData,
-  nodes: ForkNode[],
-  parentId: string | null,
-  gw: GameweekId,
-  level: number,
-  expanded: ReadonlySet<string>,
-  childrenOf: (n: ForkNode) => ForkNode[],
-): VGroup {
-  const items: VBranch[] = [...nodes]
-    .sort((a, b) => b.deltaParent - a.deltaParent)
-    .map((node) => {
-      const inline = level <= MAX_INLINE_LEVEL;
-      const open = inline && expanded.has(node.id);
-      return { node, level, expanded: open, inline, body: open ? bodyFor(data, node, level, expanded, childrenOf) : null };
-    });
-  return { type: "group", key: `g:${parentId ?? "T"}:${gw}`, gw, parentId, level, items, ...groupFlags(items.length) };
+function fanOf(nodes: ForkNode[], parentId: string | null, gw: GameweekId): VFan {
+  return { type: "fan", key: `fan:${parentId ?? "T"}:${gw}`, gw, parentId, ...splitBySide(nodes), note: nodes.length >= 2 };
 }
 
-/** The whole page: the trunk with every visible branch. */
-export function buildVertical(
+/** One screen: your season (node = null) or a route opened from it. */
+export function buildScreen(
   data: TreeData,
+  node: ForkNode | null,
   roots: ForkNode[],
-  expanded: ReadonlySet<string>,
   childrenOf: (n: ForkNode) => ForkNode[],
-): VerticalModel {
-  const segments = segmentsOf(data.actual);
+): VScreen {
+  const id = node ? node.id : "season";
+  const routeId = node ? node.id : "actual";
+  const last = node ? (node.mergeGw ? node.mergeGw - 1 : data.latestGw) : data.latestGw;
+  const segments = node ? segmentsOf(node.route, node.startGw, last) : segmentsOf(data.actual);
+  const forks = node ? childrenOf(node) : roots;
+  const indexFor = (n: ForkNode) =>
+    node ? Math.max(0, segments.findIndex((s) => n.startGw >= s.from && n.startGw <= s.to)) : columnIndexForGw(segments, n.startGw);
+
   const blocks: VBlock[] = [];
   segments.forEach((seg, i) => {
-    const here = roots.filter((r) => columnIndexForGw(segments, r.startGw) === i);
-    const group = here.length > 0 ? groupOf(data, here, null, seg.from, 1, expanded, childrenOf) : null;
-    if (i > 0) {
-      blocks.push({ type: "bubble", key: `tb${seg.from}`, gw: seg.from, level: 0, items: storyItems(seg.gws[0], segments[i - 1].gws.at(-1), data) });
-      if (group) blocks.push(group);
-      blocks.push({ type: "card", key: `t${seg.from}`, seg, routeId: "actual", level: 0 });
+    const here = forks.filter((f) => indexFor(f) === i);
+    const fan = here.length > 0 ? fanOf(here, node?.id ?? null, seg.from) : null;
+    const card: VCard = { type: "card", key: `${id}@${seg.from}`, seg, routeId };
+    if (i === 0) {
+      blocks.push(card);
+      if (fan) blocks.push(fan);
     } else {
-      blocks.push({ type: "card", key: `t${seg.from}`, seg, routeId: "actual", level: 0 });
-      if (group) blocks.push(group);
+      blocks.push({ type: "bubble", key: `${id}:b${seg.from}`, gw: seg.from, items: storyItems(seg.gws[0], segments[i - 1].gws.at(-1), data) });
+      if (fan) blocks.push(fan);
+      blocks.push(card);
     }
   });
-  return { segments, blocks };
+  const end: VEnd = !node ? { kind: "result" } : node.mergeGw ? { kind: "rejoin", gw: node.mergeGw } : { kind: "end", gw: data.latestGw };
+  return { id, node, segments, blocks, end, firstGw: segments[0].from, lastGw: segments.at(-1)!.to };
 }
 
-/** A route view (level 3 and deeper): the route itself as level 0, its forks inline from level 1. */
-export function buildRouteView(
-  data: TreeData,
-  node: ForkNode,
-  expanded: ReadonlySet<string>,
-  childrenOf: (n: ForkNode) => ForkNode[],
-): VBody {
-  return bodyFor(data, node, 0, expanded, childrenOf);
+/** DOM id of a card on a screen, for scrolling to it. */
+export const cardId = (screenId: string, seg: Segment): string => `vt-${screenId}-${seg.from}`;
+export const endId = (screenId: string): string => `vt-${screenId}-end`;
+
+/** Where a gameweek is on a screen: the card that covers it, or above/below what the route shows. */
+export type GwTarget = { kind: "card"; card: VCard } | { kind: "top" } | { kind: "end" };
+
+export function targetForGw(screen: VScreen, gw: GameweekId): GwTarget {
+  if (gw < screen.firstGw) return { kind: "top" };
+  if (gw > screen.lastGw) return { kind: "end" };
+  const card = screen.blocks.find((b): b is VCard => b.type === "card" && gw >= b.seg.from && gw <= b.seg.to);
+  return card ? { kind: "card", card } : { kind: "top" };
 }
 
-/** Every branch currently on the page, at any depth (so the GW detail sheet can open their cards). */
-export function collectBranches(blocks: VBlock[]): VBranch[] {
-  const out: VBranch[] = [];
-  const walk = (bs: VBlock[]) => {
-    for (const b of bs) {
-      if (b.type !== "group") continue;
-      for (const item of b.items) {
-        out.push(item);
-        if (item.body) walk(item.body.blocks);
-      }
-    }
-  };
-  walk(blocks);
+export const screenCards = (screen: VScreen): VCard[] => screen.blocks.filter((b): b is VCard => b.type === "card");
+
+/** "kept Calvert-Lewin": a route's name without the question words, for breadcrumbs. */
+export const routeShortName = (n: ForkNode): string =>
+  n.label.replace(/^If you'd (also )?/, "").replace(/^If you hadn't played /, "no ").replace(/^If you'd also skipped /, "no ");
+
+/** The text on an arrow: the question, with a merged "A = B" group shortened to its first part. */
+export function arrowLabel(n: ForkNode): string {
+  const first = n.label.split(" = ")[0];
+  return n.aliases.length > 0 ? `${first} (+${n.aliases.length})` : first;
+}
+
+/** Walk a list of route ids down from your season (the first id is a branch off the trunk) back to forks; null if one is gone. */
+export function resolveTrail(ids: string[], roots: ForkNode[], childrenOf: (n: ForkNode) => ForkNode[]): ForkNode[] | null {
+  const out: ForkNode[] = [];
+  let pool = roots;
+  for (const id of ids) {
+    const n = pool.find((x) => x.id === id);
+    if (!n) return null;
+    out.push(n);
+    pool = childrenOf(n);
+  }
   return out;
 }
-
-/** The trunk card that covers a gameweek (a card spanning GW4-GW8 is the card for GW4 to GW8). */
-export function trunkCardForGw(model: VerticalModel, gw: GameweekId): VCard {
-  const seg = model.segments[columnIndexForGw(model.segments, gw)];
-  return model.blocks.find((b): b is VCard => b.type === "card" && b.level === 0 && b.seg === seg)!;
-}
-
-/** DOM id of a trunk card, for scrolling to it. */
-export const trunkCardId = (seg: Segment): string => `vt-card-${seg.from}`;
