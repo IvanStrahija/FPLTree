@@ -7,14 +7,20 @@ interface Props {
   /** The GW currently focused (null = none). */
   active: number | null;
   onPick: (gw: number) => void;
+  /** Step to the previous / next Decision Point. */
+  onStep: (dir: -1 | 1) => void;
+  onBranches: () => void;
 }
 
-/** Jump to any gameweek: a pill per GW on desktop, a dropdown on phones. A dot marks a Decision Point. */
-export function GwStrip({ latestGw, segments, active, onPick }: Props) {
+/** Jump to any gameweek: previous/next decision buttons, a pill per GW (a dropdown on narrow screens) and the branches list. */
+export function GwStrip({ latestGw, segments, active, onPick, onStep, onBranches }: Props) {
   const decisionGws = useMemo(() => new Set(segments.map((s) => s.from)), [segments]);
   const gws = Array.from({ length: latestGw }, (_, i) => i + 1);
   return (
     <nav className="gwnav" aria-label="Jump to a gameweek">
+      <button type="button" className="gwnav__step" onClick={() => onStep(-1)} aria-label="Previous decision" title="Previous decision (left arrow)">
+        &lsaquo;
+      </button>
       <span className="gwnav__label">Go to</span>
       <div className="gwnav__pills" role="group">
         {gws.map((gw) => (
@@ -39,6 +45,12 @@ export function GwStrip({ latestGw, segments, active, onPick }: Props) {
           </option>
         ))}
       </select>
+      <button type="button" className="gwnav__step" onClick={() => onStep(1)} aria-label="Next decision" title="Next decision (right arrow)">
+        &rsaquo;
+      </button>
+      <button type="button" className="gwnav__branches" onClick={onBranches}>
+        Branches
+      </button>
     </nav>
   );
 }

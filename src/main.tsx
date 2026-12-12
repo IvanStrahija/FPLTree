@@ -10,6 +10,7 @@ import "./styles/tree.css";
 import "./styles/panels.css";
 import "./styles/canvas.css";
 import "./styles/chrome.css";
+import "./styles/vertical.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

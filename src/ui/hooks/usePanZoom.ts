@@ -24,6 +24,7 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
   const view = useRef<ViewState>({ x: 0, y: 0, k: 1 });
   const animTimer = useRef<number | undefined>(undefined);
   const onChange = useRef<(() => void) | null>(null);
+  const listeners = useRef(new Set<(v: ViewState) => void>());
 
   const apply = useCallback(() => {
     const world = worldRef.current;
@@ -36,23 +37,26 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
     vp.style.backgroundImage = k < 0.3 ? "none" : "";
     vp.style.setProperty("--k", String(k));
     onChange.current?.();
+    listeners.current.forEach((fn) => fn(view.current));
   }, []);
 
+  /** `animate`: false = jump, true = a smooth move, or a number of milliseconds for a quick one (zoom steps). */
   const set = useCallback(
-    (next: ViewState, animate = false) => {
+    (next: ViewState, animate: boolean | number = false) => {
       const world = worldRef.current;
       if (!world) return;
       window.clearTimeout(animTimer.current);
-      world.style.transition = animate ? "transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1)" : "none";
+      const ms = animate === true ? 550 : animate === false ? 0 : animate;
+      world.style.transition = ms > 0 ? `transform ${ms}ms cubic-bezier(0.2, 0.7, 0.2, 1)` : "none";
       view.current = { ...next, k: Math.min(K_MAX, Math.max(K_MIN, next.k)) };
       apply();
-      if (animate) animTimer.current = window.setTimeout(() => (world.style.transition = "none"), 600);
+      if (ms > 0) animTimer.current = window.setTimeout(() => (world.style.transition = "none"), ms + 50);
     },
     [apply],
   );
 
   const zoomAt = useCallback(
-    (factor: number, cx: number, cy: number, animate = false) => {
+    (factor: number, cx: number, cy: number, animate: boolean | number = false) => {
       const v = view.current;
       const k = Math.min(K_MAX, Math.max(K_MIN, v.k * factor));
       const f = k / v.k;
@@ -85,10 +89,30 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
     [set],
   );
 
+  /** Call `fn` on every pan/zoom (the minimap uses this to move its viewport rectangle without re-rendering). */
+  const subscribe = useCallback((fn: (v: ViewState) => void) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
+  }, []);
+
+  /** Put a world point in the middle of the screen, keeping the zoom. */
+  const panToWorld = useCallback(
+    (world: { x: number; y: number }, animate: boolean | number = false) => {
+      const { w, h } = size();
+      const k = view.current.k;
+      set({ k, x: w / 2 - world.x * k, y: h / 2 - world.y * k }, animate);
+    },
+    [set],
+  );
+
+  const getSize = useCallback(() => size(), []);
+
   const zoomBy = useCallback(
     (factor: number) => {
       const { w, h } = size();
-      zoomAt(factor, w / 2, h / 2, true);
+      zoomAt(factor, w / 2, h / 2, 220);
     },
     [zoomAt],
   );
@@ -180,18 +204,28 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
       }
     };
     const wheel = (e: WheelEvent) => {
+      // The canvas fills the screen, so the page behind it never scrolls; outside the canvas nothing is touched.
       e.preventDefault();
       window.clearTimeout(animTimer.current);
       if (worldRef.current) worldRef.current.style.transition = "none";
       const p = local(e);
-      if (e.shiftKey && !e.ctrlKey) {
-        view.current = { ...view.current, x: view.current.x - (e.deltaY || e.deltaX) };
-        apply();
-        return;
-      }
       const unit = e.deltaMode === 1 ? 16 : 1;
-      const rate = e.ctrlKey ? 0.01 : 0.0016;
-      zoomAt(Math.exp(-e.deltaY * unit * rate), p.x, p.y);
+      if (e.shiftKey && !e.ctrlKey) {
+        // shift + wheel: sideways
+        view.current = { ...view.current, x: view.current.x - (e.deltaY || e.deltaX) * unit };
+        apply();
+      } else if (e.ctrlKey) {
+        // trackpad pinch (the browser sends it as ctrl + wheel): follows the fingers, zooming to the cursor
+        zoomAt(Math.exp(-e.deltaY * unit * 0.01), p.x, p.y);
+      } else if (e.deltaX !== 0 && Math.abs(e.deltaX) >= Math.abs(e.deltaY) * 0.5) {
+        // two-finger swipe on a trackpad (it has a sideways part): pan
+        view.current = { ...view.current, x: view.current.x - e.deltaX * unit, y: view.current.y - e.deltaY * unit };
+        apply();
+      } else {
+        // mouse wheel: zoom to the cursor, a capped amount per notch so it never jumps
+        const dy = Math.max(-120, Math.min(120, e.deltaY * unit));
+        zoomAt(Math.exp(-dy * 0.0016), p.x, p.y, 90);
+      }
     };
     const key = (e: KeyboardEvent) => {
       if (e.target !== vp) return;
@@ -225,5 +259,5 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
     };
   }, [apply, set, zoomAt, zoomBy]);
 
-  return { viewportRef, worldRef, view, set, fitRect, zoomBy, onChange };
+  return { viewportRef, worldRef, view, set, fitRect, zoomBy, onChange, subscribe, panToWorld, getSize };
 }
