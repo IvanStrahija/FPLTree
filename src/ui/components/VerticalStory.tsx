@@ -74,6 +74,17 @@ export function VerticalStory({ view, gw, onGw }: Props) {
   const trailRef = useRef(trail);
   trailRef.current = trail;
 
+  // GW / Season switched: the open routes are the same routes, carrying the other span's numbers
+  useEffect(() => {
+    setTrail((cur) => {
+      if (cur.length === 0) return cur;
+      const nodes = resolveTrail(cur.map((e) => e.node.id), roots, childrenOf);
+      if (!nodes) return cur;
+      if (nodes.every((n, i) => n === cur[i].node)) return cur;
+      return nodes.map((node, i) => ({ node, side: cur[i].side }));
+    });
+  }, [roots, childrenOf]);
+
   const screenFor = useCallback((t: Entry[]): VScreen => buildScreen(data, t.at(-1)?.node ?? null, roots, childrenOf), [data, roots, childrenOf]);
   const screen = useMemo(() => screenFor(trail), [screenFor, trail]);
   const leavingScreen = useMemo(() => (leaving ? screenFor(leaving.trail) : null), [leaving, screenFor]);
@@ -317,7 +328,7 @@ export function VerticalStory({ view, gw, onGw }: Props) {
       </main>
 
       {branchesOpen && (
-        <BranchesDrawer nodes={roots} open={NONE_OPEN} onPick={openFromList} onCollapseAll={() => undefined} onClose={() => setBranchesOpen(false)} />
+        <BranchesDrawer nodes={roots} span={view.span} latestGw={data.latestGw} open={NONE_OPEN} onPick={openFromList} onCollapseAll={() => undefined} onClose={() => setBranchesOpen(false)} />
       )}
     </div>
   );

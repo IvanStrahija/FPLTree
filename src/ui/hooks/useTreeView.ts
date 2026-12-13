@@ -3,7 +3,12 @@ import type { ComparisonWindow, GameweekId, ReplayPolicy, Route } from "../../en
 import type { TreeData } from "../model";
 import { ACTUAL_ID, buildBranches } from "../lib/routes";
 import type { Branch, BranchKind } from "../lib/routes";
-import { windowDelta, windowTotal } from "../lib/window";
+import { gwWindow, parseSpan, windowDelta, windowTotal } from "../lib/window";
+import type { Span } from "../lib/window";
+import { applyLens, lensKey } from "../lib/lens";
+import type { LensChoice } from "../lib/lens";
+import { lensParam, parseLens } from "../lib/lensUi";
+import { routeFor } from "../lib/forks";
 
 export interface BranchRow {
   branch: Branch;
@@ -21,7 +26,17 @@ export const MAX_SELECTED = 4;
 export const TOP_N_OPTIONS = [5, 10, 15, null] as const;
 
 /** All interactive state of the tree screen, plus the derived rows every component reads. */
-export function useTreeView(data: TreeData) {
+export function useTreeView(realData: TreeData) {
+  // Hindsight lenses (Best Captain / Best 11): every route, trunk included, is re-scored under the same lens, so all
+  // deltas are lens vs lens. `data` is the lensed view of the season; `realData` is what you really played.
+  const [lens, setLensState] = useState<LensChoice>(() => parseLens(new URLSearchParams(globalThis.location?.search ?? "").get("lens")));
+  const data = useMemo<TreeData>(
+    () => (lensKey(lens) === null ? realData : { ...realData, actual: applyLens(realData.actual, lens), branches: realData.branches.map((r) => applyLens(r, lens)) }),
+    [realData, lens],
+  );
+  /** Points the lens adds to your real trunk over the season so far. */
+  const lensGain = data.actual.total - realData.actual.total;
+
   const [window, setWindowState] = useState<ComparisonWindow>({ from: 1, to: data.latestGw });
   const [policies, setPolicies] = useState<Record<ReplayPolicy, boolean>>({ "follow-slot": true, freeze: true });
   const [kinds, setKinds] = useState<Record<BranchKind, boolean>>({ transfer: true, "transfer-set": true, chip: true });
@@ -51,14 +66,45 @@ export function useTreeView(data: TreeData) {
   }, [data, branches, extras]);
   const branchById = useMemo(() => new Map([...branches, ...extras].map((b) => [b.id, b])), [branches, extras]);
 
+  const setLens = useCallback((next: LensChoice) => {
+    setLensState(next);
+    setExtras([]); // nested routes re-register (re-scored) as the canvas redraws
+    const url = new URL(globalThis.location.href);
+    const p = lensParam(next);
+    if (p) url.searchParams.set("lens", p);
+    else url.searchParams.delete("lens");
+    globalThis.history.replaceState(globalThis.history.state, "", url);
+  }, []);
+
+  /** The same route with your real picks, for "real figure" notes next to a lensed number. */
+  const realRoute = useCallback(
+    (routeId: string): Route | undefined => {
+      if (routeId === ACTUAL_ID) return realData.actual;
+      const b = branchById.get(routeId);
+      return b ? routeFor(realData.snapshot, b.route.key) : undefined;
+    },
+    [realData, branchById],
+  );
+
+  // What a branch's +/- counts. "gw": only the gameweek of its decision (the Comparison Window then only picks which
+  // decisions to list). Lives in the URL as &span=gw; absent = season.
+  const [span, setSpanState] = useState<Span>(() => parseSpan(new URLSearchParams(globalThis.location?.search ?? "").get("span")));
+  const setSpan = useCallback((next: Span) => {
+    setSpanState(next);
+    const url = new URL(globalThis.location.href);
+    if (next === "gw") url.searchParams.set("span", "gw");
+    else url.searchParams.delete("span");
+    // keep history.state: the phone Story stores its trail of opened routes there
+    globalThis.history.replaceState(globalThis.history.state, "", url);
+  }, []);
+
   const rows = useMemo<BranchRow[]>(
     () =>
-      branches.map((branch) => ({
-        branch,
-        total: windowTotal(branch.route, window),
-        delta: windowDelta(branch.route, data.actual, window),
-      })),
-    [branches, data.actual, window],
+      branches.map((branch) => {
+        const w = span === "gw" ? gwWindow(branch.startGw) : window;
+        return { branch, total: windowTotal(branch.route, w), delta: windowDelta(branch.route, data.actual, w) };
+      }),
+    [branches, data.actual, window, span],
   );
   const rowById = useMemo(() => new Map(rows.map((r) => [r.branch.id, r])), [rows]);
   const actualTotal = useMemo(() => windowTotal(data.actual, window), [data.actual, window]);
@@ -68,7 +114,8 @@ export function useTreeView(data: TreeData) {
     let list = rows.filter(({ branch: b }) => {
       if (!policies[b.policy] || !kinds[b.kind]) return false;
       if (b.startGw > window.to) return false;
-      return b.startGw >= window.from || includeEarlier;
+      // (a GW-only number has nothing to carry in from before the window, so "include earlier" doesn't apply)
+      return b.startGw >= window.from || (includeEarlier && span === "season");
     });
     if (topN !== null) {
       const keep = new Set(
@@ -80,7 +127,7 @@ export function useTreeView(data: TreeData) {
       list = list.filter((r) => keep.has(r.branch.id) || selected.includes(r.branch.id));
     }
     return list;
-  }, [rows, policies, kinds, window, includeEarlier, topN, selected]);
+  }, [rows, policies, kinds, window, includeEarlier, span, topN, selected]);
 
   const setWindow = useCallback((next: ComparisonWindow) => {
     const from = Math.max(1, Math.min(next.from, next.to));
@@ -131,6 +178,13 @@ export function useTreeView(data: TreeData) {
     actualTotal,
     window,
     setWindow,
+    span,
+    setSpan,
+    lens,
+    setLens,
+    lensGain,
+    realData,
+    realRoute,
     policies,
     setPolicies,
     kinds,

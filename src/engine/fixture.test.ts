@@ -70,6 +70,24 @@ describe("Manager A fixture (real 2026/27 season, GW1-14)", () => {
     }
   });
 
+  it("lenses exist on every GW, satisfy the invariants and never change real scoring", () => {
+    const { actual, branches } = buildTree(snapshot);
+    for (const r of [actual, ...branches]) {
+      for (const g of r.gameweeks) {
+        const l = g.lens;
+        const tag = `GW${g.gameweek}`;
+        const n = g.chip === "bboost" ? 15 : 11;
+        for (const k of ["captain", "xi", "both"] as const) {
+          expect(l[k].scoring, `${tag} ${k}`).toHaveLength(n);
+          expect(l[k].grossPoints, `${tag} ${k} >= real`).toBeGreaterThanOrEqual(g.grossPoints);
+        }
+        expect(l.both.grossPoints, tag).toBeGreaterThanOrEqual(l.captain.grossPoints);
+        expect(l.both.grossPoints, tag).toBeGreaterThanOrEqual(l.xi.grossPoints);
+      }
+    }
+    expect(reconcile(snapshot)).toEqual([]);
+  });
+
   it("the season baseline (freeze from GW1) makes no transfers", () => {
     const base = buildTree(snapshot).branches.find((r) => r.key.policy === "freeze" && r.key.freezeFrom === 1)!;
     expect(base.gameweeks.every((g) => g.transfersApplied.length === 0)).toBe(true);

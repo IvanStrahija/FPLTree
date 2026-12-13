@@ -7,6 +7,7 @@ import type { CardPos } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
 import { useForkTree } from "../hooks/useForkTree";
 import { toneOf } from "../lib/format";
+import { lensSummary } from "../lib/lensUi";
 import { BranchesDrawer } from "./BranchesDrawer";
 import { GwStrip } from "./GwStrip";
 import { Minimap } from "./Minimap";
@@ -63,8 +64,9 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     (animate: boolean) => {
       const narrow = (viewportRef.current?.clientWidth ?? 1000) < 600;
       fitRect(
-        { x: layoutRef.current.trunkCards[0].x, y: -TRUNK_H / 2, w: TRUNK_W, h: TRUNK_H },
-        { pad: narrow ? 18 : 64, maxK: 1, align: "left", animate, safeRight: safeRight(), safeBottom: safeBottom() },
+        // (includes the "Your season" heading above the card, and stays below the GW strip and its lens note)
+        { x: layoutRef.current.trunkCards[0].x, y: -TRUNK_H / 2 - 60, w: TRUNK_W, h: TRUNK_H + 60 },
+        { pad: narrow ? 18 : 40, maxK: 1, align: "left", animate, safeRight: safeRight(), safeBottom: safeBottom(), safeTop: narrow ? 0 : 84 },
       );
     },
     [fitRect, viewportRef, safeRight, safeBottom],
@@ -296,11 +298,18 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
         onPick={(g) => onGw(g)}
         onStep={(d) => stepRef.current(d)}
         onBranches={() => setBranchesOpen(true)}
+        span={view.span}
+        onSpan={view.setSpan}
+        lens={view.lens}
+        onLens={view.setLens}
+        lensNote={lensSummary(view.lens, view.lensGain)}
       />
       <Minimap layout={layout} subscribe={subscribe} getView={getView} getSize={getSize} onCenter={(w) => panToWorld(w, false)} />
       {branchesOpen && (
         <BranchesDrawer
           nodes={roots}
+          span={view.span}
+          latestGw={data.latestGw}
           open={expanded}
           onPick={pick}
           onCollapseAll={() => {

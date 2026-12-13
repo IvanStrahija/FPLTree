@@ -180,9 +180,22 @@ export interface ScoredPick {
   points: number;
   autoSubbedIn: boolean;
   autoSubbedOut: boolean;
+  /** Squad position (lets the UI order a re-slotted lineup under a Lens). */
+  position?: Position;
 }
 
 export type SkipReason = "budget" | "club-limit" | "not-owned" | "already-owned" | "frozen";
+
+/** Hindsight Lens (adr/GLOSSARY "Lens"): "captain" = Best Captain, "xi" = Best 11, "both" = both. */
+export type LensKey = "captain" | "xi" | "both";
+
+export interface LensResult {
+  grossPoints: number;
+  /** Players whose points count this GW under the lens (11, or 15 on Bench Boost). */
+  scoring: PlayerId[];
+  /** Who gets the captain multiplier under the lens (null = nobody). */
+  captain: PlayerId | null;
+}
 
 export interface RouteGameweek {
   gameweek: GameweekId;
@@ -215,6 +228,10 @@ export interface RouteGameweek {
   standIns: Record<PlayerId, PlayerId>;
   /** Squad identical to the Actual Route's this GW. */
   converged: boolean;
+  /** Hindsight re-scoring of this GW with the same squad, per Lens. Never affects the real numbers above. */
+  lens: Record<LensKey, LensResult>;
+  /** Set by the UI's applyLens when this GW's numbers were rewritten under a Lens. */
+  lensApplied?: LensKey;
 }
 
 export interface Route {

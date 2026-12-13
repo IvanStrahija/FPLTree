@@ -73,6 +73,11 @@ export function GwDetail({ view }: { view: TreeView }) {
   const rg = route?.gameweeks.find((g) => g.gameweek === detail?.gw);
   const arg = data.actual.gameweeks.find((g) => g.gameweek === detail?.gw);
 
+  const realRg = useMemo(
+    () => (rg?.lensApplied && detail ? view.realRoute(detail.routeId)?.gameweeks.find((g) => g.gameweek === detail.gw) : undefined),
+    [rg, detail, view],
+  );
+
   const diff = useMemo(() => {
     if (!rg || !arg || detail?.routeId === ACTUAL_ID) return null;
     const actualSquad = new Set(arg.squad);
@@ -93,7 +98,7 @@ export function GwDetail({ view }: { view: TreeView }) {
 
   const isActual = detail.routeId === ACTUAL_ID;
   const bboost = rg.chip === "bboost";
-  const vice = rg.viceCaptain;
+  const vice = !rg.lensApplied || rg.lensApplied === "xi" ? rg.viceCaptain : null;
   const delta = rg.netPoints - arg.netPoints;
   const revertedHere = (branch?.decisions ?? []).filter((d) => d.gameweek === rg.gameweek);
 
@@ -107,7 +112,7 @@ export function GwDetail({ view }: { view: TreeView }) {
       key={p.player}
       pick={p}
       data={data}
-      captain={rg.captain}
+      captain={rg.lensApplied ? rg.effectiveCaptain : rg.captain}
       vice={vice}
       effective={rg.effectiveCaptain}
       instead={diff?.insteadBySlot.get(p.chosenSlot) ?? null}
@@ -117,7 +122,7 @@ export function GwDetail({ view }: { view: TreeView }) {
   );
 
   const captainNote =
-    rg.captain !== null && rg.effectiveCaptain !== rg.captain
+    !rg.lensApplied && rg.captain !== null && rg.effectiveCaptain !== rg.captain
       ? rg.effectiveCaptain === null
         ? `${playerName(data, rg.captain)} didn't play and neither did the vice-captain: no captain points.`
         : `${playerName(data, rg.captain)} didn't play, so ${playerName(data, rg.effectiveCaptain)} took the armband.`
@@ -190,6 +195,12 @@ export function GwDetail({ view }: { view: TreeView }) {
         </div>
 
         <div className="gw__tags">
+          {rg.lensApplied && (
+            <span className="pill pill--lens" title="Re-scored with hindsight picks">
+              {rg.lensApplied === "captain" ? "Best Captain view" : rg.lensApplied === "xi" ? "Best 11 view" : "Best Captain + Best 11 view"}
+              {realRg && realRg.netPoints !== rg.netPoints && <> &middot; you scored {realRg.netPoints}</>}
+            </span>
+          )}
           {rg.chip && <span className="pill pill--chip">{CHIP_LABEL[rg.chip]}</span>}
           {rg.chip !== arg.chip && arg.chip && !isActual && <span className="pill pill--ghost">Actual played {CHIP_LABEL[arg.chip]}</span>}
           {rg.converged && !isActual && <span className="pill pill--ok">Same squad as Actual</span>}
@@ -234,7 +245,8 @@ export function GwDetail({ view }: { view: TreeView }) {
         <section className="gw__sec">
           <h3>Captaincy</h3>
           <p>
-            <b>C</b> {rg.captain !== null ? playerName(data, rg.captain) : "none"}
+            <b>C</b> {(rg.lensApplied ? rg.effectiveCaptain : rg.captain) !== null ? playerName(data, (rg.lensApplied ? rg.effectiveCaptain : rg.captain)!) : "none"}
+            {rg.lensApplied && rg.captain !== null && rg.captain !== rg.effectiveCaptain && <span className="muted"> (you picked {playerName(data, rg.captain)})</span>}
             {vice !== null && (
               <>
                 {" \u00B7 "}

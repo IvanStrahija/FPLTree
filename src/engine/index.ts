@@ -17,3 +17,4 @@ export { simulate, routeKeyId, sellingPrice } from "./simulate";
 export { buildTree, windowTotal, reconcile } from "./tree";
 
 export { scoreLineup } from "./scoring";
+export { computeLenses } from "./lens";

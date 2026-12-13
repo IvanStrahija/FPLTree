@@ -2,11 +2,14 @@ import { useMemo } from "react";
 import type { ForkNode } from "../lib/forks";
 import { fmtDelta, toneGlyph, toneOf } from "../lib/format";
 import { hasKnockOns } from "../lib/knockons";
+import type { Span } from "../lib/window";
 import { Modal } from "./Modal";
 
 interface Props {
   nodes: ForkNode[];
   /** Ids of the branches that are open right now. */
+  span: Span;
+  latestGw: number;
   open: ReadonlySet<string>;
   onPick: (id: string) => void;
   onCollapseAll: () => void;
@@ -14,7 +17,7 @@ interface Props {
 }
 
 /** Every branch of the season in one list: pick one and the view opens it and goes there. */
-export function BranchesDrawer({ nodes, open, onPick, onCollapseAll, onClose }: Props) {
+export function BranchesDrawer({ nodes, span, latestGw, open, onPick, onCollapseAll, onClose }: Props) {
   const sections = useMemo(() => {
     const byDelta = [...nodes].sort((a, b) => b.deltaSeason - a.deltaSeason);
     return [
@@ -28,6 +31,17 @@ export function BranchesDrawer({ nodes, open, onPick, onCollapseAll, onClose }: 
     <Modal title="Branches" titleId="branches-title" onClose={onClose} side>
       <p className="muted bd__intro">
         Every decision you made, undone and replayed. Each is a separate what-if, so don&rsquo;t add them up. Pick one to open it.
+      </p>
+      <p className="bd__span">
+        {span === "gw" ? (
+          <>
+            Showing <b>GW only</b>: each number is the gameweek the change was made in.
+          </>
+        ) : (
+          <>
+            Showing <b>Season</b>: each number runs from the change to GW{latestGw}.
+          </>
+        )}
       </p>
       {open.size > 0 && (
         <button type="button" className="btn btn--ghost bd__collapse" onClick={() => (onCollapseAll(), onClose())}>

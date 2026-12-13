@@ -4,6 +4,7 @@ import type { TreeView } from "../hooks/useTreeView";
 import { BASE_W } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
 import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
+import { spanBaseName } from "../lib/spanText";
 import { arrowLabel, arrowSide, cardId, endId } from "../lib/verticalModel";
 import type { ArrowSide, VBlock, VCard, VFan, VScreen } from "../lib/verticalModel";
 import type { TreeData } from "../model";
@@ -54,7 +55,7 @@ function Card({ b, ctx, screenId, isFirst }: { b: VCard; ctx: VCtx; screenId: st
 function Arrow({ node, side, ctx }: { node: ForkNode; side: ArrowSide; ctx: VCtx }) {
   const d = node.deltaParent;
   const tone = toneOf(d);
-  const vs = node.depth > 0 ? "vs this branch" : "vs your season";
+  const vs = node.depth > 0 ? "vs this branch" : `vs ${spanBaseName(node.span, node.startGw)}`;
   // the line runs from the trunk (top, centre) to the tip (bottom, edge); the head is drawn at the tip
   const line = side === "left" ? "M100 0 L0 100" : "M0 0 L100 100";
   const head = side === "left" ? "M12 1.5 L2 11 L12 20.5" : "M12 1.5 L22 11 L12 20.5";
@@ -126,12 +127,13 @@ function Blocks({ blocks, ctx, screenId }: { blocks: VBlock[]; ctx: VCtx; screen
 /** Where a route starts: what it changes and what it blocked. */
 function Intro({ node }: { node: ForkNode }) {
   const tone = toneOf(node.deltaSeason);
+  const base = spanBaseName(node.span, node.startGw);
   return (
     <section className={`vintro vintro--${tone}`}>
       <span className="vintro__eyebrow">This route</span>
       <h3>{node.label}</h3>
       <p className={`delta delta--${tone}`}>
-        {toneGlyph(tone)} {node.deltaSeason === 0 ? "Same as your season" : `${fmtDelta(node.deltaSeason)} vs your season`}
+        {toneGlyph(tone)} {node.deltaSeason === 0 ? `Same as ${base}` : `${fmtDelta(node.deltaSeason)} vs ${base}`}
       </p>
       {node.depth > 0 && <p className="vintro__sub">{fmtDelta(node.deltaParent)} vs {node.from ? `the route where you ${node.from}` : "this branch"}</p>}
       <Blocked node={node} inline />
@@ -159,7 +161,14 @@ function End({ screen, ctx }: { screen: VScreen; ctx: VCtx }) {
       <b className="vend__total">{fmtNum(n.route.total)}</b>
       <span className="vend__unit">points on this route</span>
       <em className={`delta delta--${tone}`}>
-        {toneGlyph(tone)} {n.deltaSeason === 0 ? "Same as your season" : `${fmtDelta(n.deltaSeason)} vs your ${fmtNum(data.actual.total)}`}
+        {toneGlyph(tone)}{" "}
+        {n.span === "gw"
+          ? n.deltaSeason === 0
+            ? `Same as your GW${n.startGw}`
+            : `${fmtDelta(n.deltaSeason)} in GW${n.startGw}`
+          : n.deltaSeason === 0
+            ? "Same as your season"
+            : `${fmtDelta(n.deltaSeason)} vs your ${fmtNum(data.actual.total)}`}
       </em>
     </section>
   );

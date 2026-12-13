@@ -6,7 +6,7 @@ import { useInfo } from "./InfoModals";
  * Header links. Wide screens: "How to use", "How it works" and "Feedback" inline, plus a small menu holding "Privacy".
  * Phones: one compact menu with all three (and "Change team" when the screen has one).
  */
-export function SiteNav({ onChangeTeam }: { onChangeTeam?: () => void }) {
+export function SiteNav({ onChangeTeam, demoLink = false }: { onChangeTeam?: () => void; demoLink?: boolean }) {
   const info = useInfo();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -40,6 +40,10 @@ export function SiteNav({ onChangeTeam }: { onChangeTeam?: () => void }) {
   return (
     <nav className="sitenav" aria-label="About FPLTree">
       <button type="button" className="sitenav__link sitenav__wide" onClick={() => info("use")}>
+        How to use
+      </button>
+      {/* phones: "How to use" is the one link kept in the header; the rest live in the menu */}
+      <button type="button" className="sitenav__link sitenav__phonehow" onClick={() => info("use")}>
         How to use
       </button>
       <button type="button" className="sitenav__link sitenav__wide" onClick={() => info("how")}>
@@ -76,7 +80,14 @@ export function SiteNav({ onChangeTeam }: { onChangeTeam?: () => void }) {
                 </button>
               </li>
             )}
-            <li role="none" className="sitenav__narrow">
+            {demoLink && (
+              <li role="none" className="sitenav__phone">
+                <a role="menuitem" href="?demo=1" onClick={() => setOpen(false)}>
+                  See a demo season
+                </a>
+              </li>
+            )}
+            <li role="none" className="sitenav__narrow sitenav__nophone">
               <button type="button" role="menuitem" onClick={() => choose("use")}>
                 How to use
               </button>

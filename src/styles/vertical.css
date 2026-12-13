@@ -282,6 +282,42 @@
   gap: 10px;
   padding: 10px 12px 6px;
 }
+.story__sub {
+  flex-wrap: wrap;
+}
+/* the mode switches (Season / GW; lenses to come) get a row of their own */
+.story__modes {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.story__modes .spantoggle {
+  flex: none;
+}
+.story__modes .spantoggle .seg__btn {
+  min-height: 34px;
+  min-width: 64px;
+  justify-content: center;
+}
+.story__modes-note {
+  margin: 0;
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.bd__span {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bd__span b {
+  color: var(--chalk);
+}
 .story__sub-who {
   display: flex;
   flex-direction: column;

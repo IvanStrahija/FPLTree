@@ -75,10 +75,12 @@ export function TreeFilters({ view }: { view: TreeView }) {
       </div>
 
       <div className="ctl ctl--end">
-        <label className="check" title="Branches that split before the window still change the points inside it">
-          <input type="checkbox" checked={view.includeEarlier} onChange={(e) => view.setIncludeEarlier(e.target.checked)} />
-          <span>Include routes from before the window</span>
-        </label>
+        {view.span === "season" && (
+          <label className="check" title="Branches that split before the window still change the points inside it">
+            <input type="checkbox" checked={view.includeEarlier} onChange={(e) => view.setIncludeEarlier(e.target.checked)} />
+            <span>Include routes from before the window</span>
+          </label>
+        )}
         <button type="button" className="btn btn--ghost" onClick={allCollapsed ? view.expandAll : view.collapseAll}>
           {allCollapsed ? "Expand all" : "Collapse all"}
         </button>

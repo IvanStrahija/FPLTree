@@ -100,7 +100,8 @@ _Avoid_: regret (fine in UI copy), difference
 
 **Lens**:
 A hindsight view that changes how a Squad's GW is judged, not what Squad it is: best captain, optimal
-XI, bench order. Lenses never create Routes.
+XI, bench order. Lenses never create Routes. Shipped: **Best Captain** and **Best 11** (adr/0003 §4a),
+applied to every Route at once.
 _Avoid_: optimisation, what-if (too broad)
 
 **Snapshot**:
