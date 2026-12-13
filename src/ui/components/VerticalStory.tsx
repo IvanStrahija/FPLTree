@@ -4,7 +4,6 @@ import { useElementWidth } from "../hooks/useElementWidth";
 import { useForkTree } from "../hooks/useForkTree";
 import type { TreeView } from "../hooks/useTreeView";
 import type { ForkNode } from "../lib/forks";
-import { fmtDelta } from "../lib/format";
 import { arrowSide, buildScreen, cardId, endId, resolveTrail, routeShortName, screenCards, targetForGw } from "../lib/verticalModel";
 import type { ArrowSide, VScreen } from "../lib/verticalModel";
 import { BranchesDrawer } from "./BranchesDrawer";
@@ -133,6 +132,15 @@ export function VerticalStory({ view, gw, onGw }: Props) {
       navigate(next, trailRef.current.at(-1)!.side === "left" ? "right" : "left");
     }
   }, [navigate]);
+  /** All the way out, to your season. */
+  const home = useCallback(() => {
+    const n = (window.history.state as HistState | null)?.vtrail?.length ?? 0;
+    if (n > 0) window.history.go(-n);
+    else {
+      withRestore([]);
+      navigate([], trailRef.current[0]?.side === "left" ? "right" : "left");
+    }
+  }, [navigate]);
   const openFromList = useCallback(
     (id: string) => {
       const node = roots.find((r) => r.id === id);
@@ -237,7 +245,8 @@ export function VerticalStory({ view, gw, onGw }: Props) {
 
   const currentCard = cards.find((c) => c.seg.from === currentFrom) ?? cards[0];
   const activeGw = gw !== null && gw >= currentCard.seg.from && gw <= currentCard.seg.to ? gw : currentCard.seg.from;
-  const decisionGws = new Set(cards.map((c) => c.seg.from));
+  // a dot on the GWs where something changed (a connector sits before the card)
+  const decisionGws = new Set(screen.blocks.flatMap((b) => (b.type === "bubble" ? [b.gw] : [])));
   const gws = Array.from({ length: data.latestGw }, (_, i) => i + 1);
   const pillsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -256,27 +265,17 @@ export function VerticalStory({ view, gw, onGw }: Props) {
         {route && (
           <div className={`vrbar vrbar--${route.node.deltaSeason < 0 ? "down" : route.node.deltaSeason > 0 ? "up" : "flat"}`}>
             <button type="button" className="vrbar__back" onClick={back}>
-              &larr; Back to {backName}
+              <span aria-hidden>&larr;</span> Back to {backName}
             </button>
-            <p className="vrbar__title">
-              <b>{route.node.label}</b>
-              <span className={`delta delta--${route.node.deltaSeason < 0 ? "down" : route.node.deltaSeason > 0 ? "up" : "flat"}`}>
-                {" "}
-                &middot; {route.node.deltaSeason === 0 ? "same as your season" : `${fmtDelta(route.node.deltaSeason)} vs your season`}
-              </span>
-            </p>
             {trail.length > 1 && (
-              <p className="vrbar__trail" aria-label="Where you are">
-                <span>Your season</span>
-                {trail.map((e) => (
-                  <span key={e.node.id}>{routeShortName(e.node)}</span>
-                ))}
-              </p>
+              <button type="button" className="vrbar__home" onClick={home}>
+                Back to your season
+              </button>
             )}
           </div>
         )}
         <nav className="vnav" aria-label="Jump to a gameweek">
-          <button type="button" className="vnav__step" onClick={() => step(-1)} aria-label="Previous decision">
+          <button type="button" className="vnav__step" onClick={() => step(-1)} aria-label="Previous gameweek">
             &lsaquo;
           </button>
           <div className="vnav__pills" ref={pillsRef} role="group" aria-label="Gameweeks">
@@ -297,7 +296,7 @@ export function VerticalStory({ view, gw, onGw }: Props) {
               );
             })}
           </div>
-          <button type="button" className="vnav__step" onClick={() => step(1)} aria-label="Next decision">
+          <button type="button" className="vnav__step" onClick={() => step(1)} aria-label="Next gameweek">
             &rsaquo;
           </button>
           <button type="button" className="vnav__branches" onClick={() => setBranchesOpen(true)}>

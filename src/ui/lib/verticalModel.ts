@@ -102,7 +102,8 @@ export function buildScreen(
       blocks.push(card);
       if (fan) blocks.push(fan);
     } else {
-      blocks.push({ type: "bubble", key: `${id}:b${seg.from}`, gw: seg.from, items: storyItems(seg.gws[0], segments[i - 1].gws.at(-1), data) });
+      const items = storyItems(seg.gws[0], segments[i - 1].gws.at(-1), data);
+      if (items.length > 0) blocks.push({ type: "bubble", key: `${id}:b${seg.from}`, gw: seg.from, items });
       if (fan) blocks.push(fan);
       blocks.push(card);
     }

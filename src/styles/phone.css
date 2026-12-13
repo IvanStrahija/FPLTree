@@ -14,11 +14,12 @@
 }
 .vrbar {
   --c: var(--muted);
-  display: grid;
-  gap: 2px;
-  padding: 8px 12px 8px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 8px;
   border-bottom: 3px solid var(--c);
-  background: color-mix(in srgb, var(--c) 11%, transparent);
+  background: color-mix(in srgb, var(--c) 12%, transparent);
 }
 .vrbar--up {
   --c: var(--up);
@@ -26,65 +27,44 @@
 .vrbar--down {
   --c: var(--down);
 }
-.vrbar__back {
-  justify-self: start;
-  min-height: 44px;
-  margin: -6px 0 -4px -6px;
-  padding: 0 12px 0 8px;
+.vrbar__back,
+.vrbar__home {
+  min-height: 48px;
   border: 0;
-  border-radius: 12px;
   background: none;
   color: var(--chalk);
   font-size: 16px;
   font-weight: 700;
+  text-align: left;
 }
-.vrbar__back:active {
-  background: rgba(255, 255, 255, 0.1);
-}
-.vrbar__title {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.25;
+.vrbar__back {
+  flex: 1;
   min-width: 0;
-}
-.vrbar__title b {
-  flex: 0 1 auto;
-  min-width: 0;
+  padding: 0 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--display);
-  font-size: 16px;
 }
-.vrbar__title .delta {
-  flex: none;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.vrbar__trail {
-  display: flex;
-  gap: 4px;
-  margin: 2px 0 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.vrbar__trail::-webkit-scrollbar {
-  display: none;
-}
-.vrbar__trail span + span::before {
-  content: "\203A";
+.vrbar__back span {
+  display: inline-block;
   margin-right: 4px;
-  color: var(--dim);
+  font-size: 18px;
 }
-.vrbar__trail span:last-child {
-  color: var(--chalk);
+.vrbar__home {
+  flex: none;
+  max-width: 92px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  line-height: 1.15;
   font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vrbar__back:active,
+.vrbar__home:active {
+  background: rgba(255, 255, 255, 0.1);
 }
 .vnav__pill.is-off {
   opacity: 0.4;
@@ -206,75 +186,97 @@
   min-height: 24px;
 }
 
-/* the arrows: minus points down-left, plus points down-right */
+/* the arrows: minus points down-left, plus points down-right. Each runs from the trunk almost to the screen edge. */
 .vfan {
   position: relative;
   z-index: 1;
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 2px 0 4px;
-}
-.vfan__side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  margin: 0 0 4px;
 }
 .varrow {
   --c: var(--muted);
+  --rise: 42px;
   position: relative;
   display: block;
-  width: calc(100% - 8px);
-  height: 80px;
-  padding: 0;
+  width: 100%;
+  padding: 0 0 10px;
   border: 0;
   background: none;
   color: var(--chalk);
   font: inherit;
+  text-align: left;
   -webkit-tap-highlight-color: transparent;
 }
 .varrow--left {
   --c: var(--down);
-  margin-right: 8px;
 }
 .varrow--right {
   --c: var(--up);
-  margin-left: 8px;
 }
 .varrow--flat {
   --c: var(--muted);
 }
-.varrow__svg {
+/* the shaft: from the middle of the trunk, diagonally down to the tip a few px from the edge */
+.varrow__shaft {
   position: absolute;
-  top: 6px;
-  width: 62px;
-  height: 48px;
+  top: 0;
+  height: var(--rise);
+  width: calc(50% - 3px);
   overflow: visible;
 }
-.varrow--left .varrow__svg {
-  right: 0;
+.varrow--left .varrow__shaft {
+  left: 3px;
 }
-.varrow--right .varrow__svg {
-  left: 0;
-  transform: scaleX(-1);
+.varrow--right .varrow__shaft {
+  right: 3px;
 }
-.varrow__line,
+.varrow__line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
 .varrow__head {
+  position: absolute;
+  top: calc(var(--rise) - 11px);
+  width: 24px;
+  height: 22px;
+  overflow: visible;
   fill: none;
   stroke: var(--c);
   stroke-width: 4.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.varrow--left .varrow__head {
+  left: 0;
+  transform: rotate(-17deg);
+  transform-origin: 2px 11px;
+}
+.varrow--right .varrow__head {
+  right: 0;
+  transform: rotate(17deg);
+  transform-origin: 22px 11px;
+}
+/* the label sits under the far end of the shaft, by the tip, and stays on its own side of the trunk */
+.varrow__label {
+  display: block;
+  width: calc(50% - 18px);
+  margin: calc(var(--rise) + 6px) 0 0 3px;
+}
+.varrow--right .varrow__label {
+  margin: calc(var(--rise) + 6px) 3px 0 auto;
+  text-align: right;
+}
 .varrow__delta {
-  position: absolute;
-  top: -2px;
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 3px;
   color: var(--c);
   font-family: var(--mono);
-  font-size: 23px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
@@ -283,34 +285,16 @@
   font-style: normal;
   font-size: 13px;
 }
-.varrow--left .varrow__delta {
-  right: 40px;
-}
-.varrow--right .varrow__delta {
-  left: 40px;
-}
 .varrow__q {
-  position: absolute;
-  top: 30px;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--chalk);
   overflow-wrap: anywhere;
-}
-.varrow--left .varrow__q {
-  right: 70px;
-  left: 0;
-  text-align: right;
-}
-.varrow--right .varrow__q {
-  left: 70px;
-  right: 0;
-  text-align: left;
 }
 .varrow:active .varrow__line,
 .varrow:active .varrow__head {

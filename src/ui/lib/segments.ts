@@ -1,35 +1,21 @@
-import type { GameweekId, PlayerId, Route, RouteGameweek } from "../../engine/types";
+import type { GameweekId, Route, RouteGameweek } from "../../engine/types";
 
-/** A run of GWs over which a Route kept the same Squad and played no chip: one pitch card on the canvas. */
+/**
+ * One gameweek of a Route: one pitch card on the canvas or the phone timeline. Gameweeks are never merged, so
+ * every card shows its own points, running total and captain. (`from` === `to`; kept as a span so a card can be
+ * addressed by "the GW it covers".)
+ */
 export interface Segment {
   from: GameweekId;
   to: GameweekId;
   gws: RouteGameweek[];
 }
 
-const sameSet = (a: PlayerId[], b: PlayerId[]): boolean => {
-  if (a.length !== b.length) return false;
-  const s = new Set(a);
-  return b.every((p) => s.has(p));
-};
-
-/** Split a Route (optionally only GWs in [from, to]) into Segments. A chip GW is always its own Segment. */
+/** One Segment per GW of a Route (optionally only GWs in [from, to]). */
 export function segmentsOf(route: Route, from = 1, to = Infinity): Segment[] {
-  const segs: Segment[] = [];
-  let prev: RouteGameweek | undefined;
-  let cur: Segment | undefined;
-  for (const g of route.gameweeks) {
-    if (g.gameweek < from || g.gameweek > to) continue;
-    if (cur && prev && !g.chip && !prev.chip && sameSet(g.squad, prev.squad)) {
-      cur.to = g.gameweek;
-      cur.gws.push(g);
-    } else {
-      cur = { from: g.gameweek, to: g.gameweek, gws: [g] };
-      segs.push(cur);
-    }
-    prev = g;
-  }
-  return segs;
+  return route.gameweeks
+    .filter((g) => g.gameweek >= from && g.gameweek <= to)
+    .map((g) => ({ from: g.gameweek, to: g.gameweek, gws: [g] }));
 }
 
 export const segmentPoints = (s: Segment): number => s.gws.reduce((sum, g) => sum + g.netPoints, 0);
