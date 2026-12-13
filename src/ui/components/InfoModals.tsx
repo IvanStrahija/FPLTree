@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { FEEDBACK_URL } from "../lib/siteInfo";
+import { HowToUse } from "./HowToUse";
 import { Modal } from "./Modal";
 
-export type InfoKind = "how" | "privacy";
+export type InfoKind = "how" | "use" | "privacy";
 const InfoContext = createContext<(kind: InfoKind) => void>(() => undefined);
 
-/** Open the "How the what-ifs work" or "Privacy" modal from anywhere. */
+/** Open the "How to use", "How the what-ifs work" or "Privacy" modal from anywhere. */
 export const useInfo = () => useContext(InfoContext);
 
 export function InfoProvider({ children }: { children: ReactNode }) {
@@ -17,6 +18,7 @@ export function InfoProvider({ children }: { children: ReactNode }) {
   return (
     <InfoContext.Provider value={value}>
       {children}
+      {open === "use" && <HowToUse onClose={close} onHow={() => setOpen("how")} />}
       {open === "how" && <HowItWorks onClose={close} />}
       {open === "privacy" && <Privacy onClose={close} />}
     </InfoContext.Provider>

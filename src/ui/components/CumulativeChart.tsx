@@ -19,14 +19,19 @@ interface Line {
   series: SeriesPoint[];
 }
 
-const M = { l: 46, r: 120, t: 16, b: 30 };
+const M_WIDE = { l: 46, r: 120, t: 16, b: 30 };
+/** On a phone the line names move to a legend under the chart, so the plot gets the width. */
+const M_NARROW = { l: 40, r: 44, t: 14, b: 28 };
+const NARROW_BELOW = 560;
 const H = 270;
 
 export function CumulativeChart({ view }: { view: TreeView }) {
   const { ref, width } = useElementWidth<HTMLDivElement>(900);
   const [cursor, setCursor] = useState<number | null>(null);
   const { window: win, data, chartMode: mode } = view;
-  const W = Math.max(320, width);
+  const W = Math.max(280, width);
+  const narrow = W < NARROW_BELOW;
+  const M = narrow ? M_NARROW : M_WIDE;
 
   const lines = useMemo<Line[]>(() => {
     const make = (series: SeriesPoint[], base: Omit<Line, "series">): Line => ({ ...base, series });
@@ -66,7 +71,7 @@ export function CumulativeChart({ view }: { view: TreeView }) {
 
   const x = useMemo(
     () => scaleLinear().domain(win.from === win.to ? [win.from - 0.5, win.to + 0.5] : [win.from, win.to]).range([M.l, W - M.r]),
-    [win, W],
+    [win, W, M],
   );
   const y = useMemo(() => {
     const vals = lines.flatMap((l) => l.series.map((p) => p.value));
@@ -85,7 +90,7 @@ export function CumulativeChart({ view }: { view: TreeView }) {
     .curve(curveMonotoneX);
 
   const gwTicks = Array.from({ length: win.to - win.from + 1 }, (_, i) => win.from + i);
-  const stride = Math.ceil(gwTicks.length / Math.max(4, Math.floor((W - M.l - M.r) / 34)));
+  const stride = Math.ceil(gwTicks.length / Math.max(4, Math.floor((W - M.l - M.r) / (narrow ? 30 : 34))));
 
   const primary = view.selected.at(-1) ?? ACTUAL_ID;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
@@ -152,7 +157,7 @@ export function CumulativeChart({ view }: { view: TreeView }) {
             return (
               <text key={l.id} className="chart__end" x={x(last.gw) + 10} y={ly + 4} fill={l.color}>
                 {mode === "points" ? fmtNum(last.value) : fmtDelta(last.value)}
-                <tspan className="chart__endname"> {l.label.length > 14 ? `${l.label.slice(0, 13)}\u2026` : l.label}</tspan>
+                {!narrow && <tspan className="chart__endname"> {l.label.length > 14 ? `${l.label.slice(0, 13)}\u2026` : l.label}</tspan>}
               </text>
             );
           })}
@@ -179,8 +184,19 @@ export function CumulativeChart({ view }: { view: TreeView }) {
           />
         </svg>
 
+        {narrow && (
+          <ul className="chart__legend">
+            {lines.map((l) => (
+              <li key={l.id}>
+                <i style={{ background: l.color }} />
+                {l.label}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {cursor !== null && (
-          <div className="chart__tip" style={{ left: Math.min(x(cursor) + 12, W - 190), top: M.t }}>
+          <div className="chart__tip" style={{ left: Math.max(0, Math.min(x(cursor) + 12, W - 190)), top: M.t }}>
             <b>GW{cursor}</b>
             {lines.map((l) => {
               const p = l.series.find((s) => s.gw === cursor);

@@ -215,7 +215,7 @@ export function buildSnapshot(bundle: RawFplBundle): Snapshot {
     manager: {
       id: entry.id,
       teamName: entry.name,
-      playerName: `${entry.player_first_name} ${entry.player_last_name}`.trim(),
+      playerName: `${entry.player_first_name ?? ""} ${entry.player_last_name ?? ""}`.trim(), // not stored server-side anymore; never displayed
       startedEvent: entry.started_event,
     },
     gameweeks,

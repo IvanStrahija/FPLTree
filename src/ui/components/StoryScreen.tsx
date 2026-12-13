@@ -28,7 +28,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
         </div>
         {data.isDemo && <span className="pill pill--demo" title="Real 2026/27 data for an anonymised team">Demo team</span>}
         <ShareButton data={data} />
-        <SiteNav />
+        <SiteNav onChangeTeam={onHome} />
         {!phone && <ViewToggle view="story" onChange={onView} />}
         {!phone && (
           <button type="button" className="btn btn--ghost story__change" onClick={onHome}>

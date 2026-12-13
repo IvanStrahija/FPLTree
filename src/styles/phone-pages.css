@@ -1,0 +1,346 @@
+/* ---------- phones: the Analyst page and the landing page ---------- */
+.sitenav__phone {
+  display: none;
+}
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart__legend i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+.tree__frame {
+  position: relative;
+}
+
+@media (max-width: 900px) {
+  .tree__frame::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    width: 34px;
+    border-radius: 0 var(--r) var(--r) 0;
+    background: linear-gradient(90deg, transparent, var(--bg-2));
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .tree__frame.is-end::after {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  /* header: brand row, then team and season, then a full-width Story/Analyst control */
+  .app {
+    padding: 0 16px 40px;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    gap: 10px 8px;
+    padding: 14px 0 14px;
+    margin-bottom: 16px;
+  }
+  .topbar .btn--share {
+    margin-left: auto;
+  }
+  .topbar .sitenav {
+    order: 4;
+  }
+  .topbar .btn--share {
+    order: 3;
+  }
+  .topbar .pill--demo {
+    order: 2;
+  }
+  .topbar__who {
+    order: 5;
+    flex: 1 0 100%;
+    margin: 4px 0 0;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .topbar__who strong {
+    font-size: 19px;
+  }
+  .topbar__who .muted {
+    white-space: normal;
+  }
+  .topbar .viewtoggle {
+    order: 6;
+    flex: 1 0 100%;
+    display: flex;
+  }
+  .topbar .viewtoggle .seg__btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+    font-size: 15px;
+  }
+  .topbar__change {
+    display: none;
+  }
+  .sitenav__phone {
+    display: block;
+  }
+
+  .layout__main {
+    gap: 16px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .panel__head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  /* summary cards: one under another, full width, nothing cut off */
+  .summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .stat,
+  .stat--actual {
+    flex: none;
+  }
+  .stat__link {
+    display: block;
+    min-height: 24px;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  /* filters: one collapsible panel */
+  .controls--fold {
+    display: block;
+    padding: 4px 16px;
+  }
+  .fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .fold__text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .fold__text b {
+    font-family: var(--display);
+    font-size: 17px;
+  }
+  .fold__text small {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fold__chev {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+  }
+  .fold[aria-expanded="true"] .fold__chev {
+    transform: rotate(-135deg) translate(-3px, -3px);
+  }
+  .fold__body {
+    display: grid;
+    gap: 20px;
+    margin: 4px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .controls--fold .filters {
+    display: grid;
+    gap: 18px;
+  }
+  .controls--fold .ctl--end {
+    margin-left: 0;
+  }
+  .controls--fold .seg {
+    display: flex;
+    flex-wrap: wrap;
+    border-radius: 22px;
+  }
+  .controls--fold .seg__btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .controls--fold .chip {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+  .controls--fold .window__presets {
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .controls--fold .check {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .controls--fold .btn {
+    min-height: 44px;
+  }
+  .controls--fold .range {
+    --thumb: 28px;
+    margin: 4px 14px 0;
+  }
+
+  /* decisions as cards */
+  .dlc__sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .dlc__sort .chip {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .dlc {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dlc__item {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--bg-2);
+  }
+  .dlc__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .dlc__gw {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dlc__name {
+    flex: 1 0 100%;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .dlc__pols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .dlc__pol {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .dlc__pollabel {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .dlc .dl__btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 10px;
+    border-color: var(--line-2);
+  }
+  .dlc__none {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+    color: var(--dim);
+  }
+  .dlc__verdict {
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .dl__empty {
+    list-style: none;
+  }
+
+  /* landing */
+  .landing {
+    padding: 16px 20px 48px;
+  }
+  .landing__top {
+    gap: 12px;
+  }
+  .landing__nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .landing__link {
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .landing__main {
+    padding: 28px 0 8px;
+    gap: 28px;
+  }
+  .landing__title {
+    font-size: clamp(38px, 11.5vw, 56px);
+    text-wrap: balance;
+  }
+  .landing__lede {
+    font-size: 16px;
+  }
+  .idform {
+    max-width: none;
+  }
+  .landing__art {
+    padding: 10px;
+  }
+  .landing__steps {
+    margin-top: 12px;
+  }
+}
