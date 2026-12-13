@@ -9,6 +9,8 @@ import { CHIP_LABEL } from "./format";
 import { describeDecision, mergeGwBetween, playerName, routeId } from "./routes";
 import type { Branch } from "./routes";
 import { knockOns } from "./knockons";
+import { isWildcardDecision, planText, wildcardPlanOf, wildcardQuestion } from "./wildcard";
+import type { PlanText } from "./wildcard";
 import type { KnockOns } from "./knockons";
 import { branchQuestion } from "./story";
 import { applyLens } from "./lens";
@@ -50,11 +52,21 @@ export interface ForkNode {
   aliases: ForkNode[];
   /** For a nested fork: what its parent kept, e.g. "kept Calvert-Lewin". */
   from: string | null;
+  /** A reverted Wildcard: the free transfers that replaced it ("Kept (players you held longest): …"). */
+  plan: PlanText | null;
 }
 
 /** First-level canvas branches: Follow-the-slot routes that revert exactly one Decision. */
+// (the Wildcard "plus one −4 hit" variant is Analyst-only: it never gets a card on the canvas)
 export const isCanvasBranch = (b: Branch): boolean =>
-  b.policy === "follow-slot" && b.route.key.freezeFrom === undefined && b.decisions.length === 1;
+  b.policy === "follow-slot" && b.route.key.freezeFrom === undefined && b.decisions.length === 1 && !b.route.key.wildcardExtra;
+
+/** The plan that replaced a reverted Wildcard, when `d` is that Wildcard. */
+function planFor(route: Route, d: Decision, data: TreeData): PlanText | null {
+  if (!isWildcardDecision(d)) return null;
+  const plan = wildcardPlanOf(route, d.gameweek);
+  return plan ? planText(plan, data) : null;
+}
 
 /** The key of the fork of `parent` that also reverts decision `id`. */
 export function forkKey(parent: RouteKey, id: DecisionId): RouteKey {
@@ -113,7 +125,8 @@ export function forkPhrase(d: Decision, parent: Route, data: TreeData): string {
 }
 
 /** Plain-words label of a fork, using the parent route's own version of the transfer (a stand-in, if any). */
-export function forkLabel(d: Decision, parent: Route, data: TreeData, nested: boolean): string {
+export function forkLabel(d: Decision, parent: Route, data: TreeData, nested: boolean, route?: Route): string {
+  if (isWildcardDecision(d)) return wildcardQuestion(route ? wildcardPlanOf(route, d.gameweek) : null, { nested });
   if (d.kind === "chip") return nested ? `If you'd also skipped ${CHIP_LABEL[d.chip]}` : `If you hadn't played ${CHIP_LABEL[d.chip]}`;
   return `If you'd ${nested ? "also " : ""}${forkPhrase(d, parent, data)}`;
 }
@@ -179,6 +192,7 @@ export function rootNodes(data: TreeData, branches: Branch[], span: Span = "seas
       blocked: knockOns(b.route, data.actual, b.startGw, data),
       aliases: [],
       from: null,
+      plan: planFor(b.route, b.decisions[0], data),
     };
   });
   return groupIdentical(nodes, data.actual, data);
@@ -213,7 +227,7 @@ export function childForks(data: TreeData, parent: ForkNode, span: Span = parent
       depth: parent.depth + 1,
       startGw: d.gameweek,
       decision: d,
-      label: forkLabel(d, parent.route, data, true),
+      label: forkLabel(d, parent.route, data, true, route),
       span,
       spanTotal: vsActual.total,
       spanBase: vsActual.base,
@@ -222,6 +236,7 @@ export function childForks(data: TreeData, parent: ForkNode, span: Span = parent
       mergeGw,
       blocked: knockOns(route, parent.route, d.gameweek, data),
       aliases: [],
+      plan: planFor(route, d, data),
       from: parent.label.replace(/^If you'd (also )?/, "").replace(/^If you hadn't played /, "no "),
     };
   });

@@ -767,3 +767,16 @@
   border: 1px solid rgba(198, 243, 106, 0.5);
   color: var(--accent);
 }
+
+/* Analyst: the Wildcard "plus one −4 hit" variant sits under its default route */
+.dl__hit {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+}
+.dl__hitlabel {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}

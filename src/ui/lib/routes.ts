@@ -1,6 +1,7 @@
 import type { Decision, GameweekId, PlayerId, ReplayPolicy, Route } from "../../engine/types";
 import type { TreeData } from "../model";
 import { CHIP_LABEL, POLICY_LABEL } from "./format";
+import { isWildcardDecision, isWildcardHit, wildcardPlanOf } from "./wildcard";
 
 export const ACTUAL_ID = "actual";
 
@@ -9,11 +10,12 @@ export const isActualKey = (key: Route["key"]): boolean => key.reverted.length =
 export function routeId(route: Route): string {
   const k = route.key;
   if (isActualKey(k)) return ACTUAL_ID;
-  return `${k.policy}:${k.freezeFrom ?? ""}:${k.reverted.join("+")}`;
+  // (the "No Wildcard, plus one −4 hit" variant shares its reverted Decision with the default Route: tell them apart)
+  return `${k.policy}:${k.freezeFrom ?? ""}:${k.reverted.join("+")}${k.wildcardExtra ? `|x${k.wildcardExtra}` : ""}`;
 }
 
-/** A Route that reverts exactly one Decision (no Freeze cut-off). */
-export const isSingleDecision = (r: Route): boolean => r.key.reverted.length === 1 && r.key.freezeFrom === undefined;
+/** A Route that reverts exactly one Decision (no Freeze cut-off), and is not the Wildcard "plus one −4 hit" variant. */
+export const isSingleDecision = (r: Route): boolean => r.key.reverted.length === 1 && r.key.freezeFrom === undefined && !r.key.wildcardExtra;
 
 export type BranchKind = Decision["kind"];
 
@@ -83,6 +85,14 @@ export function buildBranches(data: TreeData): Branch[] {
       if (single.kind === "transfer-set") {
         title = `GW${single.gameweek}: ${title}`;
         short = `GW${single.gameweek} ${short}`;
+      }
+      // A reverted Wildcard on Follow-the-slot is "used your free transfers instead" (adr/0003 §4b)
+      const plan = isWildcardDecision(single) && route.key.policy === "follow-slot" ? wildcardPlanOf(route, single.gameweek) : null;
+      if (plan) {
+        const hit = isWildcardHit(route);
+        const k = plan.freeTransfers;
+        title = hit ? `No Wildcard: ${k + 1} transfers (one \u22124 hit)` : `No Wildcard: ${k} free transfer${k === 1 ? "" : "s"}`;
+        short = hit ? "No Wildcard + \u22124 hit" : "No Wildcard";
       }
     } else {
       const from = route.key.freezeFrom;

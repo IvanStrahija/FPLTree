@@ -42,6 +42,10 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
           <strong>Free transfers and hits are recalculated</strong> for each route. Chips stay in the gameweek you played them.
         </li>
         <li>
+          <strong>Undoing a Wildcard</strong> means using your free transfers that week instead, on the Wildcard signings you kept longest (picked without
+          hindsight). Any that aren&apos;t legal are skipped. The Analyst view also shows a version with one extra &minus;4 hit.
+        </li>
+        <li>
           <strong>Branches overlap.</strong> Each is a separate what-if, so don&apos;t add them up.
         </li>
       </ul>

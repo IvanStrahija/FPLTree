@@ -149,8 +149,27 @@ For each route and finished GW:
      nobody does.
 3. Chips: **Bench Boost** → all 15 score, no auto-subs; **Triple Captain** → captain multiplier 3;
    **Free Hit** → that GW's squad is the Free Hit squad on every route (unless the Free Hit is the
-   reverted decision) and the route's pre-Free-Hit squad is restored next GW; **Wildcard** → reverting a
-   wildcard means "none of that week's transfers happened".
+   reverted decision) and the route's pre-Free-Hit squad is restored next GW; **Wildcard** → see §4b.
+
+### 4b. Reverting a Wildcard: "used your free transfers instead" (2026-12-13)
+
+Reddit feedback (r/FantasyPL): *"I used the WC to get Gross, but would likely have used a free
+transfer for it."* Treating "no Wildcard" as "no transfers that week" underrates the alternative, so:
+
+- **Net set.** The transfers list records every swap made during a Wildcard week (26–56 rows seen
+  on real teams). The Wildcard's transfers are the **net** change, pre-Wildcard squad vs
+  post-Wildcard squad, paired position for position.
+- **No Wildcard (Follow-the-slot, the default):** the manager makes k of those net transfers, where
+  k = the free transfers this Route has that GW (cap 5). Which k is chosen **without points
+  hindsight**: rank by how long the manager kept the incoming player on the Actual Route after the
+  Wildcard (still owned = longest), then by higher price paid, then by lower player id. They're
+  applied in that order with the normal rules (budget at selling prices, club limit); an illegal one
+  is skipped and the next tried. No hits. Later GWs replay as usual.
+- **"…plus one −4 hit"** variant: k + 1 transfers and a 4-point hit. Analyst view only.
+- **Freeze** variant: unchanged (no transfers that GW, then no transfers at all).
+- The Wildcard GW of these routes records the plan (kept, dropped, skipped, FTs, hits) so the UI
+  can say *"you'd have used your 2 free transfers on Gross and X (the players you kept longest)"*.
+- Later (not built): let the user pick which Wildcard transfers they'd still have made.
 4. Route GW points = Σ(points × multiplier over the scoring XI) − hits.
 
 ### 4a. Lenses: Best Captain and Best 11 (2026-12-13)
@@ -178,7 +197,8 @@ Reverting a transfer can remove a −4. Each route keeps its own free-transfer b
 
 - GW1: unlimited (squad selection). From GW2: +1 FT per GW, capped at
   `1 + game_settings.max_extra_free_transfers` (currently 5).
-- Wildcard / Free Hit GWs don't consume FTs and the banked FTs are kept.
+- Wildcard / Free Hit GWs don't consume FTs and the banked FTs are kept. On a route that reverts
+  the Wildcard, its kept transfers (§4b) use FTs like normal transfers.
 - Extra transfers cost 4 points each (verify against `game_config` each season).
 - Season-specific top-ups (e.g. a one-off FT boost announced mid-season) are modelled as a per-season
   config entry, not hard-coded.

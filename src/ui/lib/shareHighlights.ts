@@ -63,6 +63,7 @@ export function regretHighlight(n: ForkNode, data: TreeData): Highlight {
   const set = wholeSet(n);
   if (set) return make(`If I'd made none of my GW${set.gameweek} transfers`, value, delta);
   const d = n.decision;
+  if (d.kind === "chip" && d.chip === "wildcard") return make("If I'd used my free transfers instead of the Wildcard", value, delta);
   if (d.kind === "chip") return make(`If I hadn't played ${CHIP_LABEL[d.chip]}`, value, delta);
   if (d.kind === "transfer") return make(`If I'd kept ${playerName(data, d.transfer.playerOut)}`, value, delta);
   return make(`If I'd skipped GW${d.gameweek}`, value, delta);

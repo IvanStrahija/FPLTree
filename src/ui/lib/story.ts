@@ -6,6 +6,7 @@ import { CHIP_LABEL } from "./format";
 import { skipWhy } from "./knockons";
 import { playerName } from "./routes";
 import type { Branch } from "./routes";
+import { isWildcardDecision, isWildcardHit, wildcardPlanOf, wildcardQuestion } from "./wildcard";
 
 export type StoryItem =
   | { kind: "move"; out: string; in: string }
@@ -50,6 +51,7 @@ export const bubbleHeight = (items: StoryItem[]): number => 46 + items.reduce((h
 export function branchQuestion(b: Branch, data: TreeData): string {
   const d = b.decisions[0];
   if (!d) return b.title;
+  if (isWildcardDecision(d) && b.policy === "follow-slot") return wildcardQuestion(wildcardPlanOf(b.route, d.gameweek), { hit: isWildcardHit(b.route) });
   if (d.kind === "chip") return `If you hadn't played ${CHIP_LABEL[d.chip]}`;
   if (d.kind === "transfer") return `If you'd kept ${playerName(data, d.transfer.playerOut)}`;
   return `If you'd made none of the GW${d.gameweek} transfers`;

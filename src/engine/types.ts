@@ -166,6 +166,12 @@ export interface RouteKey {
    * 1 = the season baseline "never made a transfer"). Combines with `reverted` (earliest cut wins).
    */
   freezeFrom?: GameweekId;
+  /**
+   * Follow-the-slot with a reverted Wildcard only (adr/0003 §4 Wildcard): how many transfers beyond the
+   * free transfers the "No Wildcard" Route makes. 0/undefined = "used your free transfers instead";
+   * 1 = "…plus one −4 hit". Ignored under Freeze. Omitted from routeKeyId when 0/undefined.
+   */
+  wildcardExtra?: number;
 }
 
 export interface ScoredPick {
@@ -197,6 +203,24 @@ export interface LensResult {
   captain: PlayerId | null;
 }
 
+/**
+ * What a reverted Wildcard became on a Follow-the-slot Route: the Wildcard's NET transfers (players out =
+ * in the pre-WC squad but not the post-WC squad, and vice versa, paired by position), ranked without
+ * hindsight (longest kept on the Actual Route, then higher purchase price, then lower player id).
+ */
+export interface WildcardPlan {
+  /** Net WC transfers the Route made, in rank order (as applied: playerOut = the Route's own player). */
+  kept: Transfer[];
+  /** Net WC transfers not made because the free-transfer budget (plus any extra) ran out. */
+  dropped: Transfer[];
+  /** Net WC transfers that were tried but illegal on this Route (budget, club limit, already owned). */
+  skipped: { transfer: Transfer; reason: SkipReason }[];
+  /** Free transfers this Route had before the GW (= the number of transfers it may make without a hit). */
+  freeTransfers: number;
+  /** Number of −4 hits taken (hitPoints / hitCost); 0 on the default route, at most 1 on the hit variant. */
+  hits: number;
+}
+
 export interface RouteGameweek {
   gameweek: GameweekId;
   /** 15 players owned for this GW (the Free Hit squad on a Free Hit GW). */
@@ -215,6 +239,11 @@ export interface RouteGameweek {
   captainMovedToVice?: boolean;
   transfersApplied: Transfer[];
   transfersSkipped: { transfer: Transfer; reason: SkipReason }[];
+  /**
+   * Only on the Wildcard GW of a Follow-the-slot Route that reverted that Wildcard: the plan that replaced
+   * it. transfersApplied / transfersSkipped hold the same kept / skipped lists.
+   */
+  wildcardPlan?: WildcardPlan;
   /** Free transfers available before this GW's transfers. */
   freeTransfers: number;
   hitPoints: number;

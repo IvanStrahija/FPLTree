@@ -8,6 +8,7 @@ import type { LensChoice } from "../lib/lens";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
+import type { PlanText } from "../lib/wildcard";
 
 const activate = (fn: () => void) => (e: KeyboardEvent) => {
   if (e.key === "Enter" || e.key === " ") {
@@ -98,6 +99,29 @@ export function Blocked({ node, inline }: { node: ForkNode; inline?: boolean }) 
   );
 }
 
+/** What a reverted Wildcard became: the free transfers made instead, and what was left out. */
+export function PlanNote({ plan, inline, stack }: { plan: PlanText; inline?: boolean; stack?: boolean }) {
+  return (
+    <span className={inline ? "bl__plan" : "gc__plan"}>
+      <span>
+        <b>Kept</b> (players you held longest): {plan.kept.length > 0 ? plan.kept.join(", ") : "none"}
+      </span>
+      {plan.notMade > 0 && (
+        <span>
+          {inline && !stack && " \u00B7 "}
+          <b>Not made</b>: {plan.notMade} more
+        </span>
+      )}
+      {plan.skipped.length > 0 && (
+        <span>
+          {inline && !stack && " \u00B7 "}
+          <b>Skipped</b>: {plan.skipped.map((s) => `${s.name} (${s.why})`).join(", ")}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A collapsed branch: its question and where it would have ended, by the latest GW. */
 export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
   const tone = toneOf(b.delta);
@@ -147,6 +171,7 @@ export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: Bra
           </>
         )}
       </span>
+      {b.node.plan && <PlanNote plan={b.node.plan} />}
       <Blocked node={b.node} />
       <span className="gc__go" aria-hidden>
         See the route &rsaquo;
@@ -179,6 +204,7 @@ export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayo
           Collapse &times;
         </button>
       </div>
+      {b.node.plan && <PlanNote plan={b.node.plan} inline />}
       <Blocked node={b.node} inline />
     </div>
   );

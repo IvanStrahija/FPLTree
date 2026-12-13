@@ -4,6 +4,8 @@ import type { TreeView } from "../hooks/useTreeView";
 import type { TreeData } from "../model";
 import { CHIP_LABEL, CHIP_SHORT, SKIP_TEXT, fmtDelta, fmtMoney, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { ACTUAL_ID, branchSubtitle, playerName } from "../lib/routes";
+import { branchQuestion } from "../lib/story";
+import { isWildcardDecision, planText, wildcardQuestion } from "../lib/wildcard";
 
 type LineupView = "chosen" | "final";
 const ROWS: Position[] = ["FWD", "MID", "DEF", "GKP"];
@@ -132,6 +134,9 @@ export function GwDetail({ view }: { view: TreeView }) {
   const first = route.gameweeks[0].gameweek;
   const last = route.gameweeks.at(-1)!.gameweek;
   const nTransfers = rg.transfersApplied.length;
+  // a reverted Wildcard reads as the question it asks, not as "If you hadn't: No Wildcard"
+  const wcQuestion = branch && isWildcardDecision(branch.decisions[0]) && branch.policy === "follow-slot" ? branchQuestion(branch, data) : null;
+  const plan = rg.wildcardPlan ? planText(rg.wildcardPlan, data) : null;
 
   return (
     <>
@@ -159,7 +164,7 @@ export function GwDetail({ view }: { view: TreeView }) {
             </>
           ) : (
             <>
-              <b>If you hadn&rsquo;t: {branch?.title}</b> <span className="muted">{branch ? branchSubtitle(branch) : ""}</span>
+              <b>{wcQuestion ?? `If you hadn\u2019t: ${branch?.title}`}</b> <span className="muted">{branch ? branchSubtitle(branch) : ""}</span>
             </>
           )}
         </p>
@@ -276,6 +281,18 @@ export function GwDetail({ view }: { view: TreeView }) {
                   <span className="hl">{playerName(data, p)}</span> instead of {diff.actualOnly[i] !== undefined ? <b>{playerName(data, diff.actualOnly[i])}</b> : "\u2013"}
                 </li>
               ))}
+            </ul>
+          </section>
+        )}
+
+        {rg.wildcardPlan && (
+          <section className="gw__sec">
+            <h3>Instead of the Wildcard</h3>
+            <p>
+              {wildcardQuestion(rg.wildcardPlan)}. The transfers below are the ones you&rsquo;d have made, on the Wildcard signings you held longest.
+            </p>
+            <ul className="gw__list">
+              {plan && plan.notMade > 0 && <li>Not made: {plan.notMade} more of the Wildcard&rsquo;s transfers</li>}
             </ul>
           </section>
         )}

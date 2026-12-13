@@ -12,7 +12,7 @@ import { arrowLabel, arrowSide, cardId, endId } from "../lib/verticalModel";
 import type { ArrowSide, VBlock, VCard, VFan, VScreen } from "../lib/verticalModel";
 import type { TreeData } from "../model";
 import { PitchCard } from "./PitchCard";
-import { Blocked, BubbleBody } from "./StoryBits";
+import { Blocked, BubbleBody, PlanNote } from "./StoryBits";
 
 /** Everything a screen's parts need, passed down once. */
 export interface VCtx {
@@ -155,6 +155,7 @@ function Intro({ node }: { node: ForkNode }) {
         {toneGlyph(tone)} {node.deltaSeason === 0 ? `Same as ${base}` : `${fmtDelta(node.deltaSeason)} vs ${base}`}
       </p>
       {node.depth > 0 && <p className="vintro__sub">{fmtDelta(node.deltaParent)} vs {node.from ? `the route where you ${node.from}` : "this branch"}</p>}
+      {node.plan && <PlanNote plan={node.plan} inline stack />}
       <Blocked node={node} inline />
       <p className="vintro__sub">Same as your real season up to GW{node.startGw}. From here it is replayed with this change.</p>
     </section>

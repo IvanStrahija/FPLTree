@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { TreeView } from "../hooks/useTreeView";
 import { fmtDelta, toneGlyph, toneOf } from "../lib/format";
 import { POLICY_LABEL } from "../lib/format";
+import { isSingleDecision } from "../lib/routes";
 import { lensName } from "../lib/lensUi";
 
 /** Four headline numbers for the current Comparison Window. */
@@ -10,7 +11,7 @@ export function SummaryStrip({ view }: { view: TreeView }) {
   const gwOnly = view.span === "gw";
   const stats = useMemo(() => {
     const inWin = rows.filter((r) => r.branch.startGw >= w.from && r.branch.startGw <= w.to);
-    const single = inWin.filter((r) => r.branch.decisions.length === 1 && r.branch.policy === "follow-slot");
+    const single = inWin.filter((r) => isSingleDecision(r.branch.route) && r.branch.policy === "follow-slot");
     const best = [...inWin].sort((a, b) => b.delta - a.delta)[0];
     const worst = [...inWin].sort((a, b) => a.delta - b.delta)[0];
     // Decisions that cost you the most: skipping them would have scored more (Route Delta > 0).

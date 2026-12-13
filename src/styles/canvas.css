@@ -539,6 +539,31 @@
   text-transform: uppercase;
   color: #ffb98a;
 }
+.gc__plan {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--chalk);
+}
+.gc__plan b,
+.bl__plan b {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.bl__plan {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--chalk);
+}
 .gc__skip {
   white-space: nowrap;
   overflow: hidden;
