@@ -6,9 +6,9 @@ import { GUIDE, HowToUse } from "./HowToUse";
 vi.mock("react-dom", async (orig) => ({ ...(await orig<typeof import("react-dom")>()), createPortal: (n: unknown) => n }));
 
 describe("How to use guide", () => {
-  it("has eight steps for each device, each with its own illustration", () => {
-    expect(GUIDE.mobile).toHaveLength(8);
-    expect(GUIDE.desktop).toHaveLength(8);
+  it("has nine steps for each device, each with its own illustration", () => {
+    expect(GUIDE.mobile).toHaveLength(9);
+    expect(GUIDE.desktop).toHaveLength(9);
     for (const s of [...GUIDE.mobile, ...GUIDE.desktop]) expect(s.title.length).toBeGreaterThan(0);
   });
 
@@ -20,6 +20,6 @@ describe("How to use guide", () => {
     expect(html).toContain("Get your tree.");
     expect(html).toContain("The rules are explained in");
     expect(html).toContain("How it works");
-    expect(html.match(/guide__step/g)).toHaveLength(8);
+    expect(html.match(/guide__step/g)).toHaveLength(9);
   });
 });

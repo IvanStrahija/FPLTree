@@ -73,6 +73,16 @@ export const GUIDE: Record<Mode, Step[]> = {
       ),
     },
     {
+      art: "wildcard",
+      title: "Wildcards.",
+      body: (
+        <>
+          Undo a Wildcard and the branch uses your free transfers that week instead, on the signings you kept longest. Tap <strong>Choose your transfers</strong> to
+          pick your own; each one beyond your free transfers costs &minus;4.
+        </>
+      ),
+    },
+    {
       art: "pills",
       title: "Jump around.",
       body: (
@@ -126,6 +136,16 @@ export const GUIDE: Record<Mode, Step[]> = {
         <>
           Turn these on to re-score your season with hindsight: the armband on your top scorer, or your best 11 in a legal formation. Every branch is
           re-scored the same way, and you&rsquo;ll see how many more points you&rsquo;d have scored. Both also sit at the top of <strong>Branches</strong>.
+        </>
+      ),
+    },
+    {
+      art: "wildcard",
+      title: "Wildcards.",
+      body: (
+        <>
+          Undo a Wildcard and the branch uses your free transfers that week instead, on the signings you kept longest. Click <strong>Choose your transfers</strong> to
+          pick your own; each one beyond your free transfers costs &minus;4.
         </>
       ),
     },

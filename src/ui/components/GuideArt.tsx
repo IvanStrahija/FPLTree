@@ -1,6 +1,6 @@
 // Small inline illustrations for the "How to use" guide. Plain SVG in the app's palette: no images, nothing external.
 
-export type ArtKind = "id" | "trunk-m" | "arrows" | "open" | "pills" | "card" | "trunk-d" | "branches-d" | "nav-d" | "analyst" | "span" | "lens";
+export type ArtKind = "id" | "trunk-m" | "arrows" | "open" | "pills" | "card" | "trunk-d" | "branches-d" | "nav-d" | "analyst" | "span" | "lens" | "wildcard";
 
 const line = "var(--line-2)";
 const up = "var(--up)";
@@ -236,6 +236,27 @@ export function GuideArt({ kind }: { kind: ArtKind }) {
           </text>
           <text x="56" y="66" textAnchor="middle" fontSize="7.5" fill={accent} fontFamily="var(--mono)">
             +163 points scored
+          </text>
+        </>
+      )}
+      {kind === "wildcard" && (
+        <>
+          {[0, 1, 2].map((i) => {
+            const y = 8 + i * 20, on = i < 2;
+            return (
+              <g key={i}>
+                <rect x="8" y={y} width="96" height="16" rx="6" fill="#17291f" stroke={on ? accent : line} strokeWidth="1.2" />
+                <rect x="13" y={y + 4} width="8" height="8" rx="2" fill={on ? accent : "none"} stroke={on ? accent : muted} strokeWidth="1.2" />
+                {on && <path d={`M14.6 ${y + 8} l1.8 1.8 l3.2 -3.6`} stroke="#14201a" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+                <rect x="26" y={y + 6} width={[34, 26, 30][i]} height="4" rx="2" fill={chalk} opacity={on ? 0.85 : 0.4} />
+                <path d={`M${[64, 56, 60][i]} ${y + 8} h6`} stroke={muted} strokeWidth="1.2" strokeLinecap="round" />
+                <rect x={[74, 66, 70][i]} y={y + 6} width="14" height="4" rx="2" fill={on ? accent : muted} opacity={on ? 0.9 : 0.5} />
+              </g>
+            );
+          })}
+          <rect x="84" y="50" width="22" height="12" rx="6" fill={down} />
+          <text x="95" y="58.8" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#14201a" fontFamily="var(--mono)">
+            −4
           </text>
         </>
       )}
