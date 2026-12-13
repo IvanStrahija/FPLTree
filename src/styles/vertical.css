@@ -392,3 +392,57 @@
 .vresult__lens b {
   color: #14201a;
 }
+
+/* phones: the Season | GW switch floats at the bottom (under the sheets, which sit at z-index 20 and up) */
+.spanfloat {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.spanfloat > * {
+  pointer-events: auto;
+}
+.spanfloat .spantoggle {
+  flex-wrap: nowrap;
+  background: rgba(15, 27, 21, 0.96);
+  border-color: var(--line-2);
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+}
+.spanfloat .spantoggle .seg__btn {
+  min-height: 40px;
+  min-width: 78px;
+  justify-content: center;
+  font-size: 14px;
+}
+.spanfloat__toast {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #0f1b15;
+  border: 1px solid var(--line-2);
+  font-size: 12.5px;
+  color: var(--chalk);
+  white-space: nowrap;
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.85);
+}
+/* room under the last card so the end card can scroll clear of the pill */
+.story--phone,
+.app {
+  --float-room: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 720px) {
+  .story--phone {
+    padding-bottom: var(--float-room);
+  }
+  .app {
+    padding-bottom: calc(40px + var(--float-room));
+  }
+}

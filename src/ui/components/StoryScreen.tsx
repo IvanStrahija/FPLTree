@@ -9,7 +9,7 @@ import { VerticalStory } from "./VerticalStory";
 import { spanCaption } from "../lib/spanText";
 import { ShareButton } from "./ShareButton";
 import { LensNote, LensToggles } from "./LensToggles";
-import { SpanToggle } from "./SpanToggle";
+import { SpanFloat } from "./SpanFloat";
 import { lensSummary } from "../lib/lensUi";
 import { SiteNav } from "./SiteNav";
 import { ViewToggle } from "./ViewToggle";
@@ -52,7 +52,6 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
           <ViewToggle view="story" onChange={onView} />
           {/* the mode switches: Season / GW now; the Best captain and Best 11 lenses join them in this row */}
           <div className="story__modes">
-            <SpanToggle span={view.span} onChange={view.setSpan} />
             <p className="story__modes-note" aria-live="polite">
               {spanCaption(view.span, data.latestGw)}
             </p>
@@ -69,6 +68,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
           <NoDecisions />
         </div>
       )}
+      {phone && <SpanFloat span={view.span} latestGw={data.latestGw} onChange={view.setSpan} />}
       <GwDetail view={view} />
     </div>
   );

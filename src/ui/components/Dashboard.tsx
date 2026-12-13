@@ -16,6 +16,7 @@ import { TreeView } from "./TreeView";
 import { ShareButton } from "./ShareButton";
 import { SiteNav } from "./SiteNav";
 import { LensNote, LensToggles } from "./LensToggles";
+import { SpanFloat } from "./SpanFloat";
 import { SpanToggle } from "./SpanToggle";
 import { lensSummary } from "../lib/lensUi";
 import { ViewToggle } from "./ViewToggle";
@@ -59,7 +60,7 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
         <main className="layout__main">
           {/* the mode switches: Season / GW now; the Best captain and Best 11 lenses join them in this row */}
           <div className="modes">
-            <SpanToggle span={view.span} onChange={view.setSpan} />
+            {!phone && <SpanToggle span={view.span} onChange={view.setSpan} />}
             <LensToggles lens={view.lens} onChange={view.setLens} />
             <p className="modes__note" aria-live="polite">
               {view.span === "gw"
@@ -120,6 +121,7 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
         </main>
         <GwDetail view={view} />
       </div>
+      {phone && <SpanFloat span={view.span} latestGw={data.latestGw} onChange={view.setSpan} />}
     </div>
   );
 }
