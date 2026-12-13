@@ -387,9 +387,6 @@
     grid-template-columns: 1fr;
     padding-top: 32px;
   }
-  .landing__art {
-    order: -1;
-  }
   .landing__steps {
     grid-template-columns: 1fr;
   }

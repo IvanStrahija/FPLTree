@@ -17,7 +17,8 @@ export interface TreeData {
   /** The full Snapshot, so the canvas can simulate nested forks lazily with the engine's pure simulate(). */
   snapshot: Snapshot;
   season: string;
-  manager: Snapshot["manager"];
+  /** Only what the UI shows: the FPL team name. The manager's real name is never kept here. */
+  manager: Pick<Snapshot["manager"], "id" | "teamName">;
   gameweeks: GameweekInfo[];
   /** Last finished GW: the right edge of every Route. */
   latestGw: GameweekId;
@@ -41,9 +42,10 @@ export function toTreeData(
   const finished = snapshot.gameweeks.filter((g) => g.finished).map((g) => g.id);
   const latestGw = finished.length > 0 ? Math.max(...finished) : (tree.actual.gameweeks.at(-1)?.gameweek ?? 1);
   return {
-    snapshot,
+    // the real name is blanked: nothing in the UI may show it, and the engine never reads it
+    snapshot: { ...snapshot, manager: { ...snapshot.manager, playerName: "" } },
     season: snapshot.season,
-    manager: snapshot.manager,
+    manager: { id: snapshot.manager.id, teamName: snapshot.manager.teamName },
     gameweeks: snapshot.gameweeks,
     latestGw,
     hitCost: snapshot.rules.hitCost,

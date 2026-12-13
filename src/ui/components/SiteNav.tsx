@@ -3,10 +3,10 @@ import { FEEDBACK_URL } from "../lib/siteInfo";
 import { useInfo } from "./InfoModals";
 
 /**
- * Header links. Wide screens: "How it works" and "Feedback" inline, plus a small menu holding "Privacy".
- * Phones: one compact menu with all three.
+ * Header links. Wide screens: "How to use", "How it works" and "Feedback" inline, plus a small menu holding "Privacy".
+ * Phones: one compact menu with all three (and "Change team" when the screen has one).
  */
-export function SiteNav() {
+export function SiteNav({ onChangeTeam }: { onChangeTeam?: () => void }) {
   const info = useInfo();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -31,13 +31,17 @@ export function SiteNav() {
     };
   }, [open]);
 
-  const choose = (kind: "how" | "privacy") => {
+  const choose = (kind: "how" | "use" | "privacy") => {
     setOpen(false);
+    button.current?.focus(); // so focus comes back to the "···" button when the modal closes
     info(kind);
   };
 
   return (
     <nav className="sitenav" aria-label="About FPLTree">
+      <button type="button" className="sitenav__link sitenav__wide" onClick={() => info("use")}>
+        How to use
+      </button>
       <button type="button" className="sitenav__link sitenav__wide" onClick={() => info("how")}>
         How it works
       </button>
@@ -51,13 +55,32 @@ export function SiteNav() {
           className="sitenav__more"
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label="More: how it works, feedback, privacy"
+          aria-label="More: how to use, how it works, feedback, privacy"
           onClick={() => setOpen((o) => !o)}
         >
           <span aria-hidden>&middot;&middot;&middot;</span>
         </button>
         {open && (
           <ul className="sitenav__pop" role="menu">
+            {onChangeTeam && (
+              <li role="none" className="sitenav__phone">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onChangeTeam();
+                  }}
+                >
+                  Change team
+                </button>
+              </li>
+            )}
+            <li role="none" className="sitenav__narrow">
+              <button type="button" role="menuitem" onClick={() => choose("use")}>
+                How to use
+              </button>
+            </li>
             <li role="none" className="sitenav__narrow">
               <button type="button" role="menuitem" onClick={() => choose("how")}>
                 How it works

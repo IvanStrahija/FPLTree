@@ -339,3 +339,84 @@ a.btn {
     padding: 10px 8px;
   }
 }
+
+/* "How to use" guide */
+.guide__mode {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-self: stretch;
+}
+.guide__mode .seg__btn {
+  flex: 1;
+  justify-content: center;
+  min-height: 40px;
+}
+.guide {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide__step {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.guide__art {
+  display: block;
+  width: 112px;
+  height: auto;
+}
+.guide__artbg {
+  fill: var(--bg-2);
+  stroke: var(--line-2);
+}
+.guide__text h3 {
+  margin: 0 0 3px;
+  font-family: var(--display);
+  font-size: 16px;
+  color: var(--chalk);
+}
+.guide__n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  vertical-align: 1px;
+}
+.guide__text p {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.guide__foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .guide__step {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .guide__art {
+    width: 88px;
+  }
+  .guide__text p {
+    font-size: 13.5px;
+  }
+  .guide__mode {
+    top: -2px;
+  }
+}

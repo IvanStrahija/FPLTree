@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { usePhone } from "../hooks/useMediaQuery";
+import { filterSummary } from "../lib/filterSummary";
 import { useTreeView } from "../hooks/useTreeView";
 import type { TreeData } from "../model";
 import { BrandMark } from "./BrandMark";
@@ -19,6 +22,14 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
   const view = useTreeView(data);
   const empty = data.decisions.length === 0;
   const { manager } = data;
+  const phone = usePhone();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const controls = (
+    <>
+      <WindowControl window={view.window} latestGw={data.latestGw} onChange={view.setWindow} />
+      {!empty && <TreeFilters view={view} />}
+    </>
+  );
 
   return (
     <div className="app">
@@ -27,12 +38,12 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
         <div className="topbar__who">
           <strong>{manager.teamName}</strong>
           <span className="muted">
-            {manager.playerName} &middot; team {manager.id} &middot; {data.season} &middot; through GW{data.latestGw}
+            {data.season} &middot; through GW{data.latestGw}
           </span>
         </div>
         {data.isDemo && <span className="pill pill--demo" title="Real 2026/27 data for an anonymised team">Demo team</span>}
         <ShareButton data={data} />
-        <SiteNav />
+        <SiteNav onChangeTeam={onHome} />
         <ViewToggle view="analyst" onChange={onView} />
         <button type="button" className="btn btn--ghost topbar__change" onClick={onHome}>
           Change team
@@ -43,9 +54,25 @@ export function Dashboard({ data, onHome, onView }: { data: TreeData; onHome: ()
         <main className="layout__main">
           <SummaryStrip view={view} />
 
-          <section className="panel controls" aria-label="Comparison window and filters">
-            <WindowControl window={view.window} latestGw={data.latestGw} onChange={view.setWindow} />
-            {!empty && <TreeFilters view={view} />}
+          <section className={`panel controls${phone ? " controls--fold" : ""}`} aria-label="Comparison window and filters">
+            {phone ? (
+              <>
+                <button type="button" className="fold" aria-expanded={filtersOpen} aria-controls="filters-body" onClick={() => setFiltersOpen((o) => !o)}>
+                  <span className="fold__text">
+                    <b>Filters</b>
+                    <small>{filterSummary({ window: view.window, latestGw: data.latestGw, policies: view.policies, kinds: view.kinds, topN: view.topN })}</small>
+                  </span>
+                  <span className="fold__chev" aria-hidden />
+                </button>
+                {filtersOpen && (
+                  <div id="filters-body" className="fold__body">
+                    {controls}
+                  </div>
+                )}
+              </>
+            ) : (
+              controls
+            )}
           </section>
 
           <section className="panel treepanel" aria-labelledby="tree-h">

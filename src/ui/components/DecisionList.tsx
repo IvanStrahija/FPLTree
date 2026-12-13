@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePhone } from "../hooks/useMediaQuery";
 import type { Decision, ReplayPolicy } from "../../engine/types";
 import type { BranchRow, TreeView } from "../hooks/useTreeView";
 import { POLICY_LABEL, fmtDelta, toneGlyph, toneOf } from "../lib/format";
@@ -16,6 +17,7 @@ const KIND: Record<Decision["kind"], string> = { transfer: "Transfer", "transfer
 export function DecisionList({ view }: { view: TreeView }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "follow-slot", dir: -1 });
   const { data, window: w } = view;
+  const phone = usePhone();
 
   const all = useMemo<Row[]>(
     () =>
@@ -77,37 +79,42 @@ export function DecisionList({ view }: { view: TreeView }) {
     );
   };
 
-  const cell = (r: Row, policy: ReplayPolicy) => {
+  /** The delta button of one decision under one policy (null when that route doesn't exist). */
+  const policyButton = (r: Row, policy: ReplayPolicy) => {
     const row = r.byPolicy[policy];
-    if (!row) {
+    if (!row) return null;
+    const tone = toneOf(row.delta);
+    const selected = view.selected.includes(row.branch.id);
+    return (
+      <button
+        type="button"
+        className={`dl__btn${selected ? " is-selected" : ""}`}
+        onClick={(e) => view.select(row.branch.id, e.shiftKey || e.metaKey || e.ctrlKey)}
+        onPointerEnter={() => view.setHover(row.branch.id)}
+        onPointerLeave={() => view.setHover(null)}
+        aria-pressed={selected}
+        aria-label={`${r.name}, ${POLICY_LABEL[policy]}: ${fmtDelta(row.delta)} points`}
+      >
+        <span className={`delta delta--${tone}`}>
+          {toneGlyph(tone)} {fmtDelta(row.delta)}
+        </span>
+        <span className="dl__bar" aria-hidden>
+          <i className={`dl__fill dl__fill--${tone}`} style={{ width: `${(Math.abs(row.delta) / maxAbs) * 100}%` }} />
+        </span>
+      </button>
+    );
+  };
+
+  const cell = (r: Row, policy: ReplayPolicy) => {
+    const btn = policyButton(r, policy);
+    if (!btn) {
       return (
         <td className="dl__cell dl__cell--none" title="There is no separate route for this decision under this policy">
           &mdash;
         </td>
       );
     }
-    const tone = toneOf(row.delta);
-    const selected = view.selected.includes(row.branch.id);
-    return (
-      <td className="dl__cell">
-        <button
-          type="button"
-          className={`dl__btn${selected ? " is-selected" : ""}`}
-          onClick={(e) => view.select(row.branch.id, e.shiftKey || e.metaKey || e.ctrlKey)}
-          onPointerEnter={() => view.setHover(row.branch.id)}
-          onPointerLeave={() => view.setHover(null)}
-          aria-pressed={selected}
-          aria-label={`${r.name}, ${POLICY_LABEL[policy]}: ${fmtDelta(row.delta)} points`}
-        >
-          <span className={`delta delta--${tone}`}>
-            {toneGlyph(tone)} {fmtDelta(row.delta)}
-          </span>
-          <span className="dl__bar" aria-hidden>
-            <i className={`dl__fill dl__fill--${tone}`} style={{ width: `${(Math.abs(row.delta) / maxAbs) * 100}%` }} />
-          </span>
-        </button>
-      </td>
-    );
+    return <td className="dl__cell">{btn}</td>;
   };
 
   const verdict = (r: Row) => {
@@ -132,6 +139,49 @@ export function DecisionList({ view }: { view: TreeView }) {
           </p>
         </div>
       </header>
+      {phone ? (
+        <>
+          <div className="dlc__sort" role="group" aria-label="Sort decisions by">
+            {(["follow-slot", "freeze", "gw", "name"] as SortKey[]).map((k) => {
+              const active = sort.key === k;
+              const label = k === "gw" ? "GW" : k === "name" ? "Name" : POLICY_LABEL[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`chip${active ? " is-on" : ""}`}
+                  aria-pressed={active}
+                  onClick={() => setSort({ key: k, dir: active ? (sort.dir === 1 ? -1 : 1) : k === "name" || k === "gw" ? 1 : -1 })}
+                >
+                  {label}
+                  {active ? (sort.dir === 1 ? " \u2191" : " \u2193") : ""}
+                </button>
+              );
+            })}
+          </div>
+          <ol className="dlc">
+            {rows.map((r) => (
+              <li key={r.decision.id} className="dlc__item">
+                <div className="dlc__top">
+                  <span className="dlc__gw">GW{r.decision.gameweek}</span>
+                  <span className={`kind kind--${r.decision.kind}`}>{r.decision.kind === "chip" ? "CHIP" : r.decision.kind === "transfer" ? "TRF" : "SET"}</span>
+                  <b className="dlc__name">{r.name}</b>
+                </div>
+                <div className="dlc__pols">
+                  {(["follow-slot", "freeze"] as ReplayPolicy[]).map((p) => (
+                    <div key={p} className="dlc__pol">
+                      <span className="dlc__pollabel">{POLICY_LABEL[p]}</span>
+                      {policyButton(r, p) ?? <span className="dlc__none">&mdash;</span>}
+                    </div>
+                  ))}
+                </div>
+                {verdict(r) && <p className="dlc__verdict">{verdict(r)}</p>}
+              </li>
+            ))}
+            {rows.length === 0 && <li className="dl__empty">No decisions in this window.</li>}
+          </ol>
+        </>
+      ) : (
       <div className="dl__scroll">
         <table className="dl">
           <thead>
@@ -167,6 +217,7 @@ export function DecisionList({ view }: { view: TreeView }) {
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

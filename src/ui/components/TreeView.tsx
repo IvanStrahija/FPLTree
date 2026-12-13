@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { ChipName, GameweekId } from "../../engine/types";
 import type { TreeView as TreeViewState } from "../hooks/useTreeView";
@@ -14,6 +14,8 @@ const additive = (e: MouseEvent | KeyboardEvent) => e.shiftKey || e.metaKey || e
 export function TreeView({ view }: { view: TreeViewState }) {
   const { data, window: win, selected, hover } = view;
   const { ref, width } = useElementWidth<HTMLDivElement>(960);
+  /** The chart scrolls sideways inside its card; a fade on the right edge says there is more until you reach the end. */
+  const [atEnd, setAtEnd] = useState(false);
 
   const layout = useMemo(
     () => layoutTree(view.visibleRows, { width, latestGw: data.latestGw, collapsed: view.collapsed, selected }),
@@ -46,7 +48,14 @@ export function TreeView({ view }: { view: TreeViewState }) {
 
   return (
     <div className="tree" ref={ref}>
-      <div className="tree__scroll">
+      <div className={`tree__frame${atEnd ? " is-end" : ""}`}>
+      <div
+        className="tree__scroll"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+        }}
+      >
         <svg
           className={`tree__svg${focusing ? " has-focus" : ""}`}
           width={layout.width}
@@ -159,6 +168,7 @@ export function TreeView({ view }: { view: TreeViewState }) {
           </text>
         </svg>
       </div>
+      </div>
       <div className="tree__foot">
         {view.rows.length > 0 && <Legend />}
         {view.rows.length > 0 && (
@@ -169,7 +179,7 @@ export function TreeView({ view }: { view: TreeViewState }) {
           </span>
         )}
       </div>
-      <p className="tree__swipe">Swipe sideways to see the whole tree.</p>
+      <p className="tree__swipe">Swipe the chart sideways to see the whole tree.</p>
       {view.visibleRows.length === 0 && view.rows.length > 0 && (
         <div className="tree__none">
           <strong>No branches match.</strong> Loosen the filters or widen the Comparison Window.

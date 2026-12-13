@@ -12,6 +12,7 @@ import "./styles/canvas.css";
 import "./styles/chrome.css";
 import "./styles/vertical.css";
 import "./styles/phone.css";
+import "./styles/phone-pages.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

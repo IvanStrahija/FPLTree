@@ -86,12 +86,10 @@ describe("L1: entry.json is stored whitelisted", () => {
     kit: null,
   };
 
-  it("keeps only the fields buildSnapshot reads", () => {
+  it("keeps only the team name, id and start GW (no real manager name)", () => {
     expect(pickEntry(raw)).toEqual({
       id: 1000001,
       name: "Team A",
-      player_first_name: "Manager",
-      player_last_name: "A",
       started_event: 1,
     });
   });
@@ -99,18 +97,20 @@ describe("L1: entry.json is stored whitelisted", () => {
   it("serialises to bytes with no trace of leagues, region or join time", () => {
     const text = new TextDecoder().decode(entryBytes(raw));
     expect(JSON.parse(text)).toEqual(pickEntry(raw));
-    for (const leak of ["leagues", "private office", "region", "joined_time", "Somewhere", "favourite_team", "kit"]) {
+    for (const leak of ["leagues", "private office", "region", "joined_time", "Somewhere", "favourite_team", "kit", "player_first_name", "player_last_name", "Manager"]) {
       expect(text).not.toContain(leak);
     }
   });
 
-  it("loses nothing buildSnapshot needs: the Snapshot is identical with the whitelisted entry", () => {
+  it("loses nothing buildSnapshot needs except the (never displayed) real name", () => {
     const path = fileURLToPath(new URL("../test/fixtures/anon/manager-a.bundle.json", import.meta.url).href);
     const bundle = JSON.parse(readFileSync(path, "utf8")) as RawFplBundle;
     const full = { ...bundle, entry: { ...(bundle.entry as object), ...raw, id: (bundle.entry as { id: number }).id, name: "Team A" } };
     const whitelisted = { ...bundle, entry: JSON.parse(new TextDecoder().decode(entryBytes(full.entry))) as unknown };
-    expect(buildSnapshot(whitelisted)).toEqual(buildSnapshot(full));
-    expect(buildSnapshot(whitelisted).manager).toMatchObject({ teamName: "Team A", playerName: "Manager A", startedEvent: 1 });
+    const a = buildSnapshot(whitelisted);
+    const b = buildSnapshot(full);
+    expect({ ...a, manager: { ...a.manager, playerName: "" } }).toEqual({ ...b, manager: { ...b.manager, playerName: "" } });
+    expect(a.manager).toMatchObject({ teamName: "Team A", playerName: "", startedEvent: 1 });
   });
 
   it("leaves out missing or wrongly typed fields instead of inventing values", () => {
