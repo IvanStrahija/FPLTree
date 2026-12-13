@@ -328,7 +328,7 @@ export function VerticalStory({ view, gw, onGw }: Props) {
       </main>
 
       {branchesOpen && (
-        <BranchesDrawer nodes={roots} span={view.span} latestGw={data.latestGw} open={NONE_OPEN} onPick={openFromList} onCollapseAll={() => undefined} onClose={() => setBranchesOpen(false)} />
+        <BranchesDrawer nodes={roots} span={view.span} latestGw={data.latestGw} lensRoutes={view.lensRoutes} onLens={(id) => view.setLens(id === "captain" ? { ...view.lens, bestCaptain: !view.lens.bestCaptain } : { ...view.lens, best11: !view.lens.best11 })} open={NONE_OPEN} onPick={openFromList} onCollapseAll={() => undefined} onClose={() => setBranchesOpen(false)} />
       )}
     </div>
   );

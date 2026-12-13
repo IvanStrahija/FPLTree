@@ -31,7 +31,7 @@ export function LensToggles({ lens, onChange }: { lens: LensChoice; onChange: (l
   );
 }
 
-/** "+23 pts left on the table": what the lens adds to your real season. Nothing when no lens is on. */
+/** "+23 points scored": what the lens adds to your real season. Nothing when no lens is on. */
 export function LensNote({ text }: { text: string }) {
   return (
     <p className="lensnote" aria-live="polite">

@@ -26,8 +26,8 @@ interface Props {
 export function GwStrip({ latestGw, decisionGws, active, onPick, onStep, onBranches, span, onSpan, lens, onLens, lensNote }: Props) {
   const gws = Array.from({ length: latestGw }, (_, i) => i + 1);
   return (
-    <>
     <nav className="gwnav" aria-label="Jump to a gameweek">
+      <div className="gwnav__row">
       <div className="gwnav__modes">
         <span title={spanCaption(span, latestGw)}>
           <SpanToggle span={span} onChange={onSpan} />
@@ -67,12 +67,9 @@ export function GwStrip({ latestGw, decisionGws, active, onPick, onStep, onBranc
       <button type="button" className="gwnav__branches" onClick={onBranches}>
         Branches
       </button>
-    </nav>
-    {lensNote && (
-      <div className="gwnav__lensnote">
-        <LensNote text={lensNote} />
       </div>
-    )}
-    </>
+      {/* inside the strip's own box, so it can never sit on a card */}
+      {lensNote && <LensNote text={lensNote} />}
+    </nav>
   );
 }

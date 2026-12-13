@@ -697,7 +697,7 @@
   }
 }
 
-/* Hindsight lenses: Best Captain / Best 11 toggles and the "left on the table" note */
+/* Hindsight lenses: Best Captain / Best 11 toggles and the "points scored" note */
 .lenses {
   display: inline-flex;
   gap: 6px;
@@ -743,19 +743,7 @@
   font-weight: 600;
   color: var(--accent);
 }
-.gwnav__lensnote {
-  position: absolute;
-  top: 66px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: #0f1b15;
-  border: 1px solid rgba(198, 243, 106, 0.5);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
-  white-space: nowrap;
-}
+
 .story__lenses {
   flex: 1 0 100%;
   display: flex;
@@ -772,12 +760,6 @@
   }
   .modes .lensbtn {
     min-height: 40px;
-  }
-}
-@media (max-width: 800px) {
-  .gwnav__lensnote {
-    left: 10px;
-    transform: none;
   }
 }
 .pill--lens {

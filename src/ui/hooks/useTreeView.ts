@@ -7,7 +7,7 @@ import { gwWindow, parseSpan, windowDelta, windowTotal } from "../lib/window";
 import type { Span } from "../lib/window";
 import { applyLens, lensKey } from "../lib/lens";
 import type { LensChoice } from "../lib/lens";
-import { lensParam, parseLens } from "../lib/lensUi";
+import { LENS_ROUTES, lensParam, parseLens } from "../lib/lensUi";
 import { routeFor } from "../lib/forks";
 
 export interface BranchRow {
@@ -36,6 +36,11 @@ export function useTreeView(realData: TreeData) {
   );
   /** Points the lens adds to your real trunk over the season so far. */
   const lensGain = data.actual.total - realData.actual.total;
+  /** What each lens alone would add to your real season (always vs your real picks, whatever lens is on). */
+  const lensRoutes = useMemo(
+    () => LENS_ROUTES.map((r) => ({ ...r, gain: applyLens(realData.actual, r.lens).total - realData.actual.total, on: r.id === "captain" ? lens.bestCaptain : lens.best11 })),
+    [realData, lens],
+  );
 
   const [window, setWindowState] = useState<ComparisonWindow>({ from: 1, to: data.latestGw });
   const [policies, setPolicies] = useState<Record<ReplayPolicy, boolean>>({ "follow-slot": true, freeze: true });
@@ -183,6 +188,7 @@ export function useTreeView(realData: TreeData) {
     lens,
     setLens,
     lensGain,
+    lensRoutes,
     realData,
     realRoute,
     policies,

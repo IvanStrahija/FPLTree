@@ -3,6 +3,8 @@ import type { TreeData } from "../model";
 import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { hasKnockOns, laterSummary } from "../lib/knockons";
 import { spanBaseName, spanTail } from "../lib/spanText";
+import { lensPhrase } from "../lib/lensUi";
+import type { LensChoice } from "../lib/lens";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
@@ -213,17 +215,25 @@ export function EndTag({ x, y, b, data, dim }: { x: number; y: number; b: Branch
   );
 }
 
-export function ResultCard({ data, layout }: { data: TreeData; layout: CanvasLayout }) {
+export function ResultCard({ data, layout, lens, realTotal }: { data: TreeData; layout: CanvasLayout; lens: LensChoice; realTotal: number }) {
   const r = layout.result;
+  const phrase = lensPhrase(lens);
   return (
-    <section className="rc" style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
-      <span className="rc__eyebrow">Where you ended</span>
+    <section className={`rc${phrase ? " rc--lens" : ""}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
+      <span className="rc__eyebrow">{phrase ? "Where you'd have ended" : "Where you ended"}</span>
       <b className="rc__total">{fmtNum(data.actual.total)}</b>
       <span className="rc__unit">points after GW{data.latestGw}</span>
-      <p>
-        This is what you actually scored, after hits. The branches on the right show where each &ldquo;what if&rdquo; would have
-        left you.
-      </p>
+      {phrase ? (
+        <p>
+          If you&rsquo;d picked {phrase} every week. You actually scored <b>{fmtNum(realTotal)}</b>. The branches on the right show where each
+          &ldquo;what if&rdquo; would have left you with the same hindsight picks.
+        </p>
+      ) : (
+        <p>
+          This is what you actually scored, after hits. The branches on the right show where each &ldquo;what if&rdquo; would have
+          left you.
+        </p>
+      )}
     </section>
   );
 }

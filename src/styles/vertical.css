@@ -351,3 +351,44 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* hindsight-pick routes in the Branches list: their own gold/lime family, apart from the orange and blue branches */
+.bd__section--lens {
+  padding: 12px;
+  border: 1px solid rgba(198, 243, 106, 0.4);
+  border-radius: 14px;
+  background: rgba(198, 243, 106, 0.06);
+}
+.bd__section--lens h3 {
+  color: var(--accent);
+}
+.bd__hint {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.bd__item--lens {
+  border-color: rgba(198, 243, 106, 0.35);
+}
+.bd__item--lens.is-open {
+  background: rgba(198, 243, 106, 0.16);
+  border-color: var(--accent);
+}
+.bd__lensdelta {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+/* (these cards are light, so the lens accent is a dark olive here) */
+.rc--lens .rc__eyebrow {
+  color: #3d6a0c;
+}
+.vresult__lens {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #33463a;
+}
+.vresult__lens b {
+  color: #14201a;
+}

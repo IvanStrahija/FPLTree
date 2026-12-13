@@ -5,6 +5,7 @@ import { BASE_W } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
 import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { spanBaseName } from "../lib/spanText";
+import { lensPhrase } from "../lib/lensUi";
 import { arrowLabel, arrowSide, cardId, endId } from "../lib/verticalModel";
 import type { ArrowSide, VBlock, VCard, VFan, VScreen } from "../lib/verticalModel";
 import type { TreeData } from "../model";
@@ -147,9 +148,14 @@ function End({ screen, ctx }: { screen: VScreen; ctx: VCtx }) {
   if (screen.end.kind === "result") {
     return (
       <section className="vresult" id={endId(screen.id)} aria-label="Where you ended">
-        <span className="vresult__eyebrow">Where you ended</span>
+        <span className="vresult__eyebrow">{lensPhrase(ctx.view.lens) ? "Where you'd have ended" : "Where you ended"}</span>
         <b className="vresult__total">{fmtNum(data.actual.total)}</b>
         <span className="vresult__unit">points after GW{data.latestGw}</span>
+        {lensPhrase(ctx.view.lens) && (
+          <span className="vresult__lens">
+            If you&rsquo;d picked {lensPhrase(ctx.view.lens)} every week. You actually scored <b>{fmtNum(ctx.view.realData.actual.total)}</b>.
+          </span>
+        )}
       </section>
     );
   }

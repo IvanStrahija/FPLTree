@@ -21,10 +21,20 @@ export function lensName(c: LensChoice): string {
 
 /** The short line that says what the lens adds to your real season. */
 export function lensGainText(gain: number): string {
-  if (gain > 0) return `+${gain} pts left on the table`;
-  if (gain < 0) return `${gain} pts vs your real picks`.replace("-", "\u2212");
-  return "Your real picks were already the best";
+  return gain < 0 ? `\u2212${Math.abs(gain)} points scored` : `+${gain} points scored`;
 }
 
-/** "Best 11: +23 pts left on the table", or null when no lens is on. */
+/** "Best 11: +23 points scored", or null when no lens is on. */
 export const lensSummary = (c: LensChoice, gain: number): string | null => (lensKey(c) ? `${lensName(c)}: ${lensGainText(gain)}` : null);
+
+/** "your best captain", "your best 11", "your best 11 and best captain": what you'd have picked every week. */
+export function lensPhrase(c: LensChoice): string {
+  if (c.bestCaptain && c.best11) return "your best 11 and best captain";
+  return c.bestCaptain ? "your best captain" : c.best11 ? "your best 11" : "";
+}
+
+/** The two hindsight routes shown in the Branches list. Each is a lens on the trunk, compared with your REAL season. */
+export const LENS_ROUTES = [
+  { id: "captain", label: "If you'd picked your best captain", lens: { bestCaptain: true, best11: false } },
+  { id: "xi", label: "If you'd picked your best 11", lens: { bestCaptain: false, best11: true } },
+] as const;

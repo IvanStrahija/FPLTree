@@ -428,7 +428,9 @@ export function focusRectFor(layout: CanvasLayout, index: number): Rect {
   // the same room on both sides of the card (the connector bubble and the fork lines on its left), so the card is centred
   const room = GAP + 20;
   const left = index > 0 ? col.x - room : layout.startX - 20;
-  const right = index > 0 ? col.x + TRUNK_W + room : col.x + TRUNK_W + 70;
+  let right = index > 0 ? col.x + TRUNK_W + room : col.x + TRUNK_W + 70;
+  // the last gameweek also shows where the season ended, in full
+  if (index === layout.columns.length - 1) right = Math.max(right, layout.result.x + layout.result.w + 48);
   let top = -TRUNK_H / 2;
   let bottom = TRUNK_H / 2;
   for (const b of layout.branches) {

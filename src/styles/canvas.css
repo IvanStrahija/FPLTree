@@ -988,6 +988,22 @@
   border: 1px solid var(--line-2);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
 }
+.gwnav {
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 26px;
+}
+.gwnav__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+.gwnav > .lensnote {
+  padding: 0 6px 3px;
+  font-size: 12.5px;
+}
 .gwnav__modes {
   display: flex;
   align-items: center;
