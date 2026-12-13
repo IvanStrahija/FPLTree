@@ -106,7 +106,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
           </label>
           <label className="check">
             <input type="checkbox" checked={hideHindsight} onChange={(e) => setHideHindsight(e.target.checked)} />
-            <span>Hide hindsight totals</span>
+            <span>Hide hindsight points</span>
           </label>
         </div>
 
@@ -131,7 +131,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
           </button>
         </div>
         <p className={`share__status${status?.kind === "error" ? " is-error" : ""}`} role="status" aria-live="polite">
-          {status?.text ?? "The card always sums up your whole season through the latest GW. Best captain and Best 11 totals are what your real squad would have scored with hindsight picks."}
+          {status?.text ?? "The card always sums up your whole season through the latest GW. Best captain and Best 11 show how many more points your real squad would have scored with hindsight picks."}
         </p>
       </div>
     </Modal>

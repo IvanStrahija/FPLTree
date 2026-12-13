@@ -213,7 +213,7 @@ function highlightCard(ctx: CanvasRenderingContext2D, kind: "regret" | "best", h
 }
 
 /**
- * The hindsight totals: two small lime chips, "With best captain 985 +72". Secondary to the big real total, and worded
+ * The hindsight gains: two small lime chips, "With best captain +72 pts" (gain only, no total). Secondary to the big real total, and worded
  * "With ..." so they never read as the real score. Shrinks its text to fit `maxW`.
  */
 function lensChips(ctx: CanvasRenderingContext2D, lenses: LensTotal[], x: number, y: number, maxW: number, s: number) {
@@ -223,12 +223,10 @@ function lensChips(ctx: CanvasRenderingContext2D, lenses: LensTotal[], x: number
     lenses.map((l) => {
       ctx.font = `600 ${18 * s * f}px ${BODY}`;
       const a = ctx.measureText(`With ${l.label.toLowerCase()} `).width;
+      const gain = `${l.gain >= 0 ? "+" : MINUS}${Math.abs(l.gain)} pts`;
       ctx.font = `700 ${20 * s * f}px ${MONO}`;
-      const b = ctx.measureText(String(l.total)).width;
-      const gain = l.gain >= 0 ? `+${l.gain}` : `${MINUS}${Math.abs(l.gain)}`;
-      ctx.font = `600 ${16 * s * f}px ${MONO}`;
-      const c = ctx.measureText(gain).width;
-      return { a, b, c, gain, w: a + b + c + 8 * s * f + 28 * s * f };
+      const b = ctx.measureText(gain).width;
+      return { a, b, gain, w: a + b + 28 * s * f };
     });
   let m = measure(k);
   while (k > 0.6 && m.reduce((t, i) => t + i.w, 0) + gap * (lenses.length - 1) > maxW) m = measure((k -= 0.04));
@@ -251,12 +249,7 @@ function lensChips(ctx: CanvasRenderingContext2D, lenses: LensTotal[], x: number
     tx += it.a;
     ctx.fillStyle = C.accent;
     ctx.font = `700 ${20 * s * k}px ${MONO}`;
-    ctx.fillText(String(l.total), tx, base);
-    tx += it.b + 8 * s * k;
-    ctx.globalAlpha = 0.8;
-    ctx.font = `600 ${16 * s * k}px ${MONO}`;
     ctx.fillText(it.gain, tx, base);
-    ctx.globalAlpha = 1;
     cx += it.w + gap;
   });
 }
