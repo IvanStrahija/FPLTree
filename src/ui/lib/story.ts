@@ -16,6 +16,7 @@ export type StoryItem =
 
 const MAX_MOVES = 4;
 
+/** What happened between two GWs, or [] when nothing did (then the trunk just continues, with no connector). */
 export function storyItems(rg: RouteGameweek, prev: RouteGameweek | undefined, data: TreeData): StoryItem[] {
   const n = (id: number) => playerName(data, id);
   const items: StoryItem[] = [];
@@ -35,11 +36,9 @@ export function storyItems(rg: RouteGameweek, prev: RouteGameweek | undefined, d
     items.push({ kind: "skip", out: n(s.transfer.playerOut), in: n(s.transfer.playerIn), why: skipWhy(s.reason, s.transfer, data) });
   }
   if (rg.hitPoints > 0) items.push({ kind: "hit", points: rg.hitPoints });
-  if (items.length === 0) {
-    items.push({ kind: "note", text: prev?.chip ? "Back to your usual squad" : "No changes" });
-  } else if (prev?.chip && !rg.chip && rg.transfersApplied.length === 0) {
-    items.unshift({ kind: "note", text: "Back to your usual squad" });
-  }
+  // Only real decisions get a connector. The one other moment worth a note: the GW after a Free Hit.
+  const afterFreeHit = prev?.chip === "freehit" && !rg.chip && rg.transfersApplied.length === 0;
+  if (afterFreeHit) items.unshift({ kind: "note", text: "Free Hit over: back to your usual squad" });
   return items;
 }
 

@@ -101,7 +101,7 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     if (gw !== null) focusGw(Math.min(gw, data.latestGw), true);
   }, [gw, focusGw, data.latestGw]);
 
-  // Left/right arrows step between Decision Points (trunk cards).
+  // Left/right arrows step from one gameweek (trunk card) to the next.
   stepRef.current = (dir) => {
     const l = layoutRef.current;
     const segs = l.columns.map((c) => c.seg);
@@ -166,29 +166,35 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
   const b = layout.bounds;
   const expandedBranches = layout.branches.filter((x) => x.expanded);
   const key = (bl: { node: ForkNode }) => bl.node.id;
-  const segs = layout.columns.map((c) => c.seg);
+  /** GWs where something happened (a transfer, a chip, or the return from a Free Hit): the dots in the strip. */
+  const decisionGws = useMemo(() => new Set(layout.trunkBubbles.map((b) => b.gw)), [layout.trunkBubbles]);
 
-  const branchCard = (c: CardPos, id: string) => {
-    const squad = actualSquadAt.get(c.seg.from);
-    const first = c.seg.gws[0];
-    const differs = new Set(first.squad.filter((p) => !squad?.has(p)));
+  // (stable, so the 38 cards of a route don't re-render when something else on the canvas changes)
+  const { openGw } = view;
+  const openTrunkCard = useCallback((routeId: string, g: number) => openGw(routeId, g), [openGw]);
+  const openBranchCard = useCallback(
+    (routeId: string, g: number) => {
+      setActive(routeId);
+      openGw(routeId, g);
+    },
+    [openGw],
+  );
+  const branchCard = (c: CardPos) => {
     const missed = actualChipAt.get(c.seg.from);
     return (
       <PitchCard
         key={c.key}
         data={data}
         seg={c.seg}
+        routeId={c.routeId}
         x={c.x}
         y={c.y}
         scale={c.scale}
         branch
-        differs={differs}
-        missedChip={missed && !first.chip ? missed : null}
+        actualSquad={actualSquadAt.get(c.seg.from)}
+        missedChip={missed && !c.seg.gws[0].chip ? missed : null}
         isOpen={isOpen(c)}
-        onOpen={() => {
-          setActive(id);
-          view.openGw(c.routeId, c.seg.from);
-        }}
+        onOpen={openBranchCard}
       />
     );
   };
@@ -241,12 +247,13 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
               key={c.key}
               data={data}
               seg={c.seg}
+              routeId={c.routeId}
               x={c.x}
               y={c.y}
               scale={c.scale}
               root={i === 0}
               isOpen={isOpen(c)}
-              onOpen={() => view.openGw(c.routeId, c.seg.from)}
+              onOpen={openTrunkCard}
             />
           ))}
           <ResultCard data={data} layout={layout} />
@@ -273,7 +280,7 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
               {bl.bubbles.map((bub) => (
                 <StoryBubble key={bub.key} bubble={bub} branch />
               ))}
-              {bl.cards.map((c) => branchCard(c, bl.node.id))}
+              {bl.cards.map((c) => branchCard(c))}
               {bl.mergePill && <MergePill x={bl.mergePill.x} y={bl.mergePill.y} gw={bl.mergePill.gw} tone={toneOf(bl.delta)} />}
               {bl.endTag && <EndTag x={bl.endTag.x} y={bl.endTag.y} b={bl} data={data} />}
             </div>
@@ -284,7 +291,7 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
 
       <GwStrip
         latestGw={data.latestGw}
-        segments={segs}
+        decisionGws={decisionGws}
         active={gw}
         onPick={(g) => onGw(g)}
         onStep={(d) => stepRef.current(d)}

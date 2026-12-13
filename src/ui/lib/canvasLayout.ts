@@ -191,10 +191,11 @@ export function buildCanvas(
     scale: TRUNK_SCALE,
     routeId: ACTUAL_ID,
   }));
-  const trunkBubbles: Bubble[] = columns.slice(1).map((c, i) => {
-    const prev = columns[i].seg.gws.at(-1);
-    const items = storyItems(c.seg.gws[0], prev, data);
-    return { key: `tb${c.seg.from}`, cx: c.x - GAP / 2, cy: 0, w: BUBBLE_W, h: bubbleHeight(items), gw: c.seg.from, items };
+  // a connector bubble only where something happened (a decision, or the GW after a Free Hit)
+  const trunkBubbles: Bubble[] = [];
+  columns.slice(1).forEach((c, i) => {
+    const items = storyItems(c.seg.gws[0], columns[i].seg.gws.at(-1), data);
+    if (items.length > 0) trunkBubbles.push({ key: `tb${c.seg.from}`, cx: c.x - GAP / 2, cy: 0, w: BUBBLE_W, h: bubbleHeight(items), gw: c.seg.from, items });
   });
 
   const n = columns.length;
@@ -313,7 +314,7 @@ export function buildCanvas(
           const prevSeg = it.segs[j - 1];
           const px = colX(colIndexOf(prevSeg.from));
           const its = storyItems(s.gws[0], prevSeg.gws.at(-1), data);
-          bubbles.push({ key: `${node.id}:b${s.from}`, cx: x - GAP / 2, cy: lineY, w: BUBBLE_W, h: bubbleHeight(its), gw: s.from, items: its });
+          if (its.length > 0) bubbles.push({ key: `${node.id}:b${s.from}`, cx: x - GAP / 2, cy: lineY, w: BUBBLE_W, h: bubbleHeight(its), gw: s.from, items: its });
           linePaths.push(`M${px + BR_W} ${lineY} H${x}`);
         }
       });
@@ -412,20 +413,22 @@ export function buildCanvas(
   return { columns, trunkCards, trunkBubbles, trunkPath, arrows, branches: out, notes, result, list, bounds, startX };
 }
 
-/** The trunk card (column) that covers a gameweek: a card spanning GW4-GW8 is the card for GW4 to GW8. */
+/** The card (column) of a gameweek: one card per GW, so GW6 is the GW6 card. */
 export function columnIndexForGw(segs: Segment[], gw: GameweekId): number {
   const i = segs.findIndex((s) => gw >= s.from && gw <= s.to);
   return i >= 0 ? i : gw < (segs[0]?.from ?? 1) ? 0 : Math.max(0, segs.length - 1);
 }
 
 /**
- * What to frame when jumping to a GW (the board in the owner's screenshot): the trunk card, the edge of the previous
- * card, the connector bubble, and every branch ghost card forking at that Decision Point.
+ * What to frame when jumping to a GW: the GW's trunk card, centred, with its connector bubble and every branch ghost
+ * card forking there.
  */
 export function focusRectFor(layout: CanvasLayout, index: number): Rect {
   const col = layout.columns[index];
-  const left = index > 0 ? col.x - GAP - 90 : layout.startX - 20;
-  const right = col.x + TRUNK_W + 70;
+  // the same room on both sides of the card (the connector bubble and the fork lines on its left), so the card is centred
+  const room = GAP + 20;
+  const left = index > 0 ? col.x - room : layout.startX - 20;
+  const right = index > 0 ? col.x + TRUNK_W + room : col.x + TRUNK_W + 70;
   let top = -TRUNK_H / 2;
   let bottom = TRUNK_H / 2;
   for (const b of layout.branches) {

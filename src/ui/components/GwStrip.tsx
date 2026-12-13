@@ -1,24 +1,21 @@
-import { useMemo } from "react";
-import type { Segment } from "../lib/segments";
-
 interface Props {
   latestGw: number;
-  segments: Segment[];
+  /** GWs where something changed (a transfer, a chip, the return from a Free Hit): they get a dot. */
+  decisionGws: ReadonlySet<number>;
   /** The GW currently focused (null = none). */
   active: number | null;
   onPick: (gw: number) => void;
-  /** Step to the previous / next Decision Point. */
+  /** Step to the previous / next gameweek. */
   onStep: (dir: -1 | 1) => void;
   onBranches: () => void;
 }
 
-/** Jump to any gameweek: previous/next decision buttons, a pill per GW (a dropdown on narrow screens) and the branches list. */
-export function GwStrip({ latestGw, segments, active, onPick, onStep, onBranches }: Props) {
-  const decisionGws = useMemo(() => new Set(segments.map((s) => s.from)), [segments]);
+/** Jump to any gameweek: previous/next gameweek buttons, a pill per GW (a dropdown on narrow screens) and the branches list. */
+export function GwStrip({ latestGw, decisionGws, active, onPick, onStep, onBranches }: Props) {
   const gws = Array.from({ length: latestGw }, (_, i) => i + 1);
   return (
     <nav className="gwnav" aria-label="Jump to a gameweek">
-      <button type="button" className="gwnav__step" onClick={() => onStep(-1)} aria-label="Previous decision" title="Previous decision (left arrow)">
+      <button type="button" className="gwnav__step" onClick={() => onStep(-1)} aria-label="Previous gameweek" title="Previous gameweek (left arrow)">
         &lsaquo;
       </button>
       <span className="gwnav__label">Go to</span>
@@ -45,7 +42,7 @@ export function GwStrip({ latestGw, segments, active, onPick, onStep, onBranches
           </option>
         ))}
       </select>
-      <button type="button" className="gwnav__step" onClick={() => onStep(1)} aria-label="Next decision" title="Next decision (right arrow)">
+      <button type="button" className="gwnav__step" onClick={() => onStep(1)} aria-label="Next gameweek" title="Next gameweek (right arrow)">
         &rsaquo;
       </button>
       <button type="button" className="gwnav__branches" onClick={onBranches}>

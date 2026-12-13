@@ -45,15 +45,14 @@ describe("arrow sides", () => {
 describe("your season screen", () => {
   const s = buildScreen(data, null, roots, childrenOf);
 
-  it("reads GW1 card first, then (bubble, arrows, card) at every Decision Point, and ends on the result", () => {
+  it("reads GW1 card first, then a card per GW (with a connector and arrows only where something happened), and ends on the result", () => {
     expect(s.id).toBe("season");
     expect(s.blocks[0]).toMatchObject({ type: "card", routeId: "actual" });
-    s.blocks.forEach((b, i) => {
-      if (b.type !== "card" || i === 0) return;
-      const before = s.blocks[i - 1];
-      const bubble = before.type === "fan" ? s.blocks[i - 2] : before;
-      expect(bubble.type).toBe("bubble");
-    });
+    const bubbles = s.blocks.filter((b) => b.type === "bubble");
+    expect(bubbles.length).toBeGreaterThan(0);
+    expect(bubbles.length).toBeLessThan(screenCards(s).length - 1);
+    expect(s.blocks.some((b) => b.type === "bubble" && b.gw === 2)).toBe(false);
+    for (const b of bubbles) if (b.type === "bubble") expect(b.items.length).toBeGreaterThan(0);
     expect(screenCards(s)).toHaveLength(s.segments.length);
     expect(s.end).toEqual({ kind: "result" });
     expect([s.firstGw, s.lastGw]).toEqual([1, data.latestGw]);
@@ -85,11 +84,12 @@ describe("your season screen", () => {
 
 describe("GW to card", () => {
   const s = buildScreen(data, null, roots, childrenOf);
-  it("GW6 is on the GW4-GW8 card, and every GW finds the card that covers it", () => {
+  it("GW6 is the GW6 card, and every GW finds its own card", () => {
     const t = targetForGw(s, 6);
     if (t.kind !== "card") throw new Error("expected a card");
-    expect([t.card.seg.from, t.card.seg.to]).toEqual([4, 8]);
-    expect(cardId(s.id, t.card.seg)).toBe("vt-season-4");
+    expect([t.card.seg.from, t.card.seg.to]).toEqual([6, 6]);
+    expect(cardId(s.id, t.card.seg)).toBe("vt-season-6");
+    expect(screenCards(s)).toHaveLength(data.latestGw);
     for (let gw = 1; gw <= data.latestGw; gw++) {
       const r = targetForGw(s, gw);
       expect(r.kind, `GW${gw}`).toBe("card");

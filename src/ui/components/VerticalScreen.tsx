@@ -28,8 +28,6 @@ function Card({ b, ctx, screenId, isFirst }: { b: VCard; ctx: VCtx; screenId: st
   const { data, view } = ctx;
   const own = b.routeId === "actual";
   const first = b.seg.gws[0];
-  const squad = ctx.actualSquadAt.get(b.seg.from);
-  const differs = own ? undefined : new Set(first.squad.filter((p) => !squad?.has(p)));
   const missed = own ? null : ctx.actualChipAt.get(b.seg.from);
   const detail = view.detail;
   const open = detail?.routeId === b.routeId && detail.gw >= b.seg.from && detail.gw <= b.seg.to;
@@ -42,20 +40,24 @@ function Card({ b, ctx, screenId, isFirst }: { b: VCard; ctx: VCtx; screenId: st
         scale={cardScale(ctx.width)}
         branch={!own}
         root={own && isFirst}
-        differs={differs}
+        routeId={b.routeId}
+        actualSquad={own ? undefined : ctx.actualSquadAt.get(b.seg.from)}
         missedChip={missed && !first.chip ? missed : null}
         isOpen={open}
-        onOpen={() => view.openGw(b.routeId, b.seg.from)}
+        onOpen={view.openGw}
       />
     </div>
   );
 }
 
-/** One arrow leaving the trunk: the change in points in big type, and the question at its tip. Tap to open the route. */
+/** One arrow leaving the trunk: a long shaft down to the screen edge, with the change in points and the question under its tip. Tap to open the route. */
 function Arrow({ node, side, ctx }: { node: ForkNode; side: ArrowSide; ctx: VCtx }) {
   const d = node.deltaParent;
   const tone = toneOf(d);
   const vs = node.depth > 0 ? "vs this branch" : "vs your season";
+  // the line runs from the trunk (top, centre) to the tip (bottom, edge); the head is drawn at the tip
+  const line = side === "left" ? "M100 0 L0 100" : "M0 0 L100 100";
+  const head = side === "left" ? "M12 1.5 L2 11 L12 20.5" : "M12 1.5 L22 11 L12 20.5";
   return (
     <button
       type="button"
@@ -63,34 +65,34 @@ function Arrow({ node, side, ctx }: { node: ForkNode; side: ArrowSide; ctx: VCtx
       onClick={() => ctx.onOpen(node, side)}
       aria-label={`${arrowLabel(node)}: ${d === 0 ? "no difference" : `${fmtDelta(d)} points ${vs}`}. Open this route`}
     >
-      <svg className="varrow__svg" viewBox="0 0 62 48" aria-hidden focusable="false">
-        <path d="M62 4 L8 38" className="varrow__line" />
-        <path d="M20 38.6 L6.5 40.6 L11.6 27.6" className="varrow__head" />
+      <svg className="varrow__shaft" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden focusable="false">
+        <path d={line} className="varrow__line" />
       </svg>
-      <span className="varrow__delta">
-        <i aria-hidden>{toneGlyph(tone)}</i>
-        {fmtDelta(d)}
+      <svg className="varrow__head" viewBox="0 0 24 22" aria-hidden focusable="false">
+        <path d={head} />
+      </svg>
+      <span className="varrow__label">
+        <span className="varrow__delta">
+          <i aria-hidden>{toneGlyph(tone)}</i>
+          {fmtDelta(d)}
+        </span>
+        <span className="varrow__q">{arrowLabel(node)}</span>
       </span>
-      <span className="varrow__q">{arrowLabel(node)}</span>
     </button>
   );
 }
 
-/** The arrows at one Decision Point: minus points to the left, plus points to the right. */
+/** The arrows at one Decision Point: minus points down-left, plus points down-right, one under the other. */
 function Fan({ fan, ctx }: { fan: VFan; ctx: VCtx }) {
   const [info, setInfo] = useState(false);
   return (
     <div className="vfan" id={`vfan-${fan.key}`}>
-      <div className="vfan__side vfan__side--left">
-        {fan.left.map((n) => (
-          <Arrow key={n.id} node={n} side="left" ctx={ctx} />
-        ))}
-      </div>
-      <div className="vfan__side vfan__side--right">
-        {fan.right.map((n) => (
-          <Arrow key={n.id} node={n} side={arrowSide(n.deltaParent)} ctx={ctx} />
-        ))}
-      </div>
+      {fan.left.map((n) => (
+        <Arrow key={n.id} node={n} side="left" ctx={ctx} />
+      ))}
+      {fan.right.map((n) => (
+        <Arrow key={n.id} node={n} side={arrowSide(n.deltaParent)} ctx={ctx} />
+      ))}
       {fan.note && (
         <div className="vfan__foot">
           <button type="button" className="vfan__info" aria-expanded={info} aria-label="About these what-ifs" onClick={() => setInfo((v) => !v)}>
