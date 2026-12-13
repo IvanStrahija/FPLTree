@@ -196,7 +196,7 @@
 }
 .varrow {
   --c: var(--muted);
-  --rise: 42px;
+  --rise: 54px;
   position: relative;
   display: block;
   width: 100%;
@@ -221,8 +221,6 @@
 .varrow__shaft {
   position: absolute;
   top: 0;
-  height: var(--rise);
-  width: calc(50% - 3px);
   overflow: visible;
 }
 .varrow--left .varrow__shaft {
@@ -231,34 +229,27 @@
 .varrow--right .varrow__shaft {
   right: 3px;
 }
-.varrow__line {
-  fill: none;
-  stroke: var(--c);
-  stroke-width: 4.5;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
 .varrow__head {
   position: absolute;
-  top: calc(var(--rise) - 11px);
-  width: 24px;
-  height: 22px;
+  top: calc(var(--rise) - 13px);
+  width: 28px;
+  height: 26px;
   overflow: visible;
   fill: none;
   stroke: var(--c);
-  stroke-width: 4.5;
+  stroke-width: 5.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .varrow--left .varrow__head {
   left: 0;
-  transform: rotate(-17deg);
-  transform-origin: 2px 11px;
+  transform: rotate(-9deg);
+  transform-origin: 2px 13px;
 }
 .varrow--right .varrow__head {
   right: 0;
-  transform: rotate(17deg);
-  transform-origin: 22px 11px;
+  transform: rotate(9deg);
+  transform-origin: 26px 13px;
 }
 /* the label sits under the far end of the shaft, by the tip, and stays on its own side of the trunk */
 .varrow__label {
@@ -285,6 +276,10 @@
   font-style: normal;
   font-size: 13px;
 }
+.varrow__delta small {
+  font-size: 13px;
+  font-weight: 700;
+}
 .varrow__q {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -296,9 +291,9 @@
   color: var(--chalk);
   overflow-wrap: anywhere;
 }
-.varrow:active .varrow__line,
+.varrow:active .varrow__shaft,
 .varrow:active .varrow__head {
-  stroke-width: 6;
+  opacity: 0.8;
 }
 .varrow:active .varrow__q {
   text-decoration: underline;

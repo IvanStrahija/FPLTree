@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { useElementWidth } from "../hooks/useElementWidth";
+import { branchOutline } from "../lib/arrowShape";
 import type { ChipName, PlayerId } from "../../engine/types";
 import type { TreeView } from "../hooks/useTreeView";
 import { BASE_W } from "../lib/canvasLayout";
@@ -53,22 +55,37 @@ function Card({ b, ctx, screenId, isFirst }: { b: VCard; ctx: VCtx; screenId: st
 }
 
 /** One arrow leaving the trunk: a long shaft down to the screen edge, with the change in points and the question under its tip. Tap to open the route. */
-function Arrow({ node, side, ctx }: { node: ForkNode; side: ArrowSide; ctx: VCtx }) {
+/** Height of the sweep, px (the label sits under it; keep in step with --rise in phone.css). */
+const ARROW_RISE = 54;
+
+function Arrow({ node, side, ctx, variant }: { node: ForkNode; side: ArrowSide; ctx: VCtx; variant: number }) {
   const d = node.deltaParent;
   const tone = toneOf(d);
   const vs = node.depth > 0 ? "vs this branch" : `vs ${spanBaseName(node.span, node.startGw)}`;
-  // the line runs from the trunk (top, centre) to the tip (bottom, edge); the head is drawn at the tip
-  const line = side === "left" ? "M100 0 L0 100" : "M0 0 L100 100";
+  const gid = useId();
+  // The branch grows out of the trunk as thick as the trunk (same white) and tapers toward the arrowhead. It is a filled
+  // shape drawn in real px: leave the trunk going down, then sweep out in a gentle S. Drawn for the left; mirrored for the right.
+  const { ref, width } = useElementWidth<HTMLButtonElement>(340);
+  const w = Math.max(60, width / 2 - 3);
+  const mirror = side === "right";
   const head = side === "left" ? "M12 1.5 L2 11 L12 20.5" : "M12 1.5 L22 11 L12 20.5";
   return (
     <button
       type="button"
+      ref={ref}
       className={`varrow varrow--${side} varrow--${tone}`}
       onClick={() => ctx.onOpen(node, side)}
       aria-label={`${arrowLabel(node)}: ${d === 0 ? "no difference" : `${fmtDelta(d)} points ${vs}`}. Open this route`}
     >
-      <svg className="varrow__shaft" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden focusable="false">
-        <path d={line} className="varrow__line" />
+      <svg className="varrow__shaft" width={w + 6} height={ARROW_RISE} viewBox={`0 0 ${w + 6} ${ARROW_RISE}`} aria-hidden focusable="false">
+        <defs>
+          {/* white at the trunk, out to the branch colour at the arrowhead (in the svg's own coordinates, so it works both ways) */}
+          <linearGradient id={`${gid}-g`} gradientUnits="userSpaceOnUse" x1={w} y1="0" x2="0" y2="0">
+            <stop offset="0" style={{ stopColor: "var(--chalk)" }} />
+            <stop offset="0.8" style={{ stopColor: "var(--c)" }} />
+          </linearGradient>
+        </defs>
+        <path d={branchOutline(w, ARROW_RISE, variant)} transform={mirror ? `translate(${w + 6} 0) scale(-1 1)` : undefined} fill={`url(#${gid}-g)`} />
       </svg>
       <svg className="varrow__head" viewBox="0 0 24 22" aria-hidden focusable="false">
         <path d={head} />
@@ -77,6 +94,7 @@ function Arrow({ node, side, ctx }: { node: ForkNode; side: ArrowSide; ctx: VCtx
         <span className="varrow__delta">
           <i aria-hidden>{toneGlyph(tone)}</i>
           {fmtDelta(d)}
+          <small> pts</small>
         </span>
         <span className="varrow__q">{arrowLabel(node)}</span>
       </span>
@@ -89,11 +107,11 @@ function Fan({ fan, ctx }: { fan: VFan; ctx: VCtx }) {
   const [info, setInfo] = useState(false);
   return (
     <div className="vfan" id={`vfan-${fan.key}`}>
-      {fan.left.map((n) => (
-        <Arrow key={n.id} node={n} side="left" ctx={ctx} />
+      {fan.left.map((n, i) => (
+        <Arrow key={n.id} node={n} side="left" ctx={ctx} variant={i} />
       ))}
-      {fan.right.map((n) => (
-        <Arrow key={n.id} node={n} side={arrowSide(n.deltaParent)} ctx={ctx} />
+      {fan.right.map((n, i) => (
+        <Arrow key={n.id} node={n} side={arrowSide(n.deltaParent)} ctx={ctx} variant={i} />
       ))}
       {fan.note && (
         <div className="vfan__foot">
