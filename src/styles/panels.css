@@ -910,10 +910,6 @@
   .wcp__actions .btn {
     flex: 1;
   }
-    margin: 4px -18px 0;
-    padding-left: 18px;
-    padding-right: 18px;
-  }
 }
 .wcp__actions .btn {
   white-space: nowrap;
