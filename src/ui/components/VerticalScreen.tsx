@@ -81,7 +81,7 @@ function Arrow({ node, side, ctx, variant }: { node: ForkNode; side: ArrowSide; 
         <defs>
           {/* white at the trunk, out to the branch colour at the arrowhead (in the svg's own coordinates, so it works both ways) */}
           <linearGradient id={`${gid}-g`} gradientUnits="userSpaceOnUse" x1={w} y1="0" x2="0" y2="0">
-            <stop offset="0" style={{ stopColor: "var(--chalk)" }} />
+            <stop offset="0" style={{ stopColor: "var(--trunk, #f6fbe9)" }} />
             <stop offset="0.8" style={{ stopColor: "var(--c)" }} />
           </linearGradient>
         </defs>

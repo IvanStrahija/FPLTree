@@ -188,11 +188,14 @@
 
 /* the arrows: minus points down-left, plus points down-right. Each runs from the trunk almost to the screen edge. */
 .vfan {
+  /* A fan starts below the shadow of the card or bubble above it (up to ~27px, see .pc / .sb), so every arrow joins pure, bright trunk. */
+  --shadow-reach: 30px;
   position: relative;
   z-index: 1;
   width: 100%;
   display: grid;
   margin: 0 0 4px;
+  padding-top: var(--shadow-reach);
 }
 .varrow {
   --c: var(--muted);
@@ -254,15 +257,16 @@
 /* the label sits under the far end of the shaft, by the tip, and stays on its own side of the trunk */
 .varrow__label {
   display: block;
-  width: calc(50% - 18px);
-  margin: calc(var(--rise) + 6px) 0 0 3px;
+  width: calc(50% - 26px);
+  margin: calc(var(--rise) + 6px) 0 0 8px;
+  text-align: center;
 }
 .varrow--right .varrow__label {
-  margin: calc(var(--rise) + 6px) 3px 0 auto;
-  text-align: right;
+  margin: calc(var(--rise) + 6px) 8px 0 auto;
 }
 .varrow__delta {
-  display: inline-flex;
+  display: flex;
+  justify-content: center;
   align-items: baseline;
   gap: 3px;
   color: var(--c);
