@@ -9,7 +9,7 @@ import { CHIP_LABEL } from "./format";
 import { describeDecision, mergeGwBetween, playerName, routeId } from "./routes";
 import type { Branch } from "./routes";
 import { knockOns } from "./knockons";
-import { isWildcardDecision, planText, wildcardPlanOf, wildcardQuestion } from "./wildcard";
+import { isCustomPick, isWildcardDecision, planText, wildcardPlanOf, wildcardQuestion } from "./wildcard";
 import type { PlanText } from "./wildcard";
 import type { KnockOns } from "./knockons";
 import { branchQuestion } from "./story";
@@ -65,7 +65,7 @@ export const isCanvasBranch = (b: Branch): boolean =>
 function planFor(route: Route, d: Decision, data: TreeData): PlanText | null {
   if (!isWildcardDecision(d)) return null;
   const plan = wildcardPlanOf(route, d.gameweek);
-  return plan ? planText(plan, data) : null;
+  return plan ? planText(plan, data, isCustomPick(route)) : null;
 }
 
 /** The key of the fork of `parent` that also reverts decision `id`. */
@@ -126,7 +126,7 @@ export function forkPhrase(d: Decision, parent: Route, data: TreeData): string {
 
 /** Plain-words label of a fork, using the parent route's own version of the transfer (a stand-in, if any). */
 export function forkLabel(d: Decision, parent: Route, data: TreeData, nested: boolean, route?: Route): string {
-  if (isWildcardDecision(d)) return wildcardQuestion(route ? wildcardPlanOf(route, d.gameweek) : null, { nested });
+  if (isWildcardDecision(d)) return wildcardQuestion(route ? wildcardPlanOf(route, d.gameweek) : null, { nested, custom: !!route?.key.wildcardPick });
   if (d.kind === "chip") return nested ? `If you'd also skipped ${CHIP_LABEL[d.chip]}` : `If you hadn't played ${CHIP_LABEL[d.chip]}`;
   return `If you'd ${nested ? "also " : ""}${forkPhrase(d, parent, data)}`;
 }

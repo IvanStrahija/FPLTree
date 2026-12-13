@@ -272,13 +272,14 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
                 hovered={hover === key(bl)}
                 dim={dim(bl.node.id)}
                 onToggle={() => toggle(key(bl), true)}
+                onPick={() => view.openPicker(bl.node.startGw)}
                 onHover={(on) => setHover(on ? key(bl) : null)}
               />
             ),
           )}
           {expandedBranches.map((bl) => (
             <div key={key(bl)} className={`canvas__row${dim(bl.node.id) ? " is-dim" : ""}${chain.has(bl.node.id) && focusId !== null ? " is-lit" : ""}`}>
-              <BranchLabel b={bl} data={data} dim={false} onToggle={() => toggle(key(bl), false)} onHover={(on) => setHover(on ? key(bl) : null)} />
+              <BranchLabel b={bl} data={data} dim={false} onPick={() => view.openPicker(bl.node.startGw)} onToggle={() => toggle(key(bl), false)} onHover={(on) => setHover(on ? key(bl) : null)} />
               {bl.bubbles.map((bub) => (
                 <StoryBubble key={bub.key} bubble={bub} branch />
               ))}

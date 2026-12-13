@@ -172,6 +172,14 @@ export interface RouteKey {
    * 1 = "…plus one −4 hit". Ignored under Freeze. Omitted from routeKeyId when 0/undefined.
    */
   wildcardExtra?: number;
+  /**
+   * Follow-the-slot with a reverted Wildcard only: the net Wildcard pairs the Manager picks to still make,
+   * identified by the pair's INCOMING player id (the Actual Route's WC buy). Stored ascending. Exactly
+   * these are tried, in the usual rank order, with no free-transfer limit: transfers beyond the Route's
+   * free transfers cost hits. `[]` = none (still follow-slot). Overrides `wildcardExtra`. Appended to
+   * routeKeyId as `|p<ids>` only when set.
+   */
+  wildcardPick?: PlayerId[];
 }
 
 export interface ScoredPick {
@@ -217,8 +225,21 @@ export interface WildcardPlan {
   skipped: { transfer: Transfer; reason: SkipReason }[];
   /** Free transfers this Route had before the GW (= the number of transfers it may make without a hit). */
   freeTransfers: number;
-  /** Number of −4 hits taken (hitPoints / hitCost); 0 on the default route, at most 1 on the hit variant. */
+  /** Number of −4 hits taken (hitPoints / hitCost); 0 on the default route, at most 1 on the hit variant; more with a custom pick. */
   hits: number;
+  /**
+   * ALL net pairs in rank order (also on default / hit-variant routes, for the picker).
+   */
+  ranked: {
+    /** The Actual Route's net pair with real prices (not route-adjusted). */
+    transfer: Transfer;
+    /** Consecutive GWs the incoming player stayed on the Actual Route from the WC GW (Free Hit GWs skipped). */
+    heldGws: number;
+    /** Still owned on the Actual Route at the latest GW (then heldGws is the maximum possible). */
+    stillOwned: boolean;
+    /** This route tried to make it (kept or skipped). */
+    picked: boolean;
+  }[];
 }
 
 export interface RouteGameweek {

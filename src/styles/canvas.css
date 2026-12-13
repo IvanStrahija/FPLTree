@@ -558,11 +558,12 @@
 }
 .bl__plan {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--chalk);
+}
+.bl__plan > span {
+  margin-right: 8px;
 }
 .gc__skip {
   white-space: nowrap;

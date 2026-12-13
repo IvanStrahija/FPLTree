@@ -4,6 +4,7 @@ import type { TreeView } from "../hooks/useTreeView";
 import type { TreeData } from "../model";
 import { CHIP_LABEL, CHIP_SHORT, SKIP_TEXT, fmtDelta, fmtMoney, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { ACTUAL_ID, branchSubtitle, playerName } from "../lib/routes";
+import { PickButton } from "./WildcardPicker";
 import { branchQuestion } from "../lib/story";
 import { isWildcardDecision, planText, wildcardQuestion } from "../lib/wildcard";
 
@@ -136,7 +137,7 @@ export function GwDetail({ view }: { view: TreeView }) {
   const nTransfers = rg.transfersApplied.length;
   // a reverted Wildcard reads as the question it asks, not as "If you hadn't: No Wildcard"
   const wcQuestion = branch && isWildcardDecision(branch.decisions[0]) && branch.policy === "follow-slot" ? branchQuestion(branch, data) : null;
-  const plan = rg.wildcardPlan ? planText(rg.wildcardPlan, data) : null;
+  const plan = rg.wildcardPlan ? planText(rg.wildcardPlan, data, route.key.wildcardPick !== undefined) : null;
 
   return (
     <>
@@ -289,8 +290,9 @@ export function GwDetail({ view }: { view: TreeView }) {
           <section className="gw__sec">
             <h3>Instead of the Wildcard</h3>
             <p>
-              {wildcardQuestion(rg.wildcardPlan)}. The transfers below are the ones you&rsquo;d have made, on the Wildcard signings you held longest.
+              {wildcardQuestion(rg.wildcardPlan, { custom: route.key.wildcardPick !== undefined })}. The transfers below are the ones you&rsquo;d have made, on the Wildcard signings {route.key.wildcardPick !== undefined ? "you picked" : "you held longest"}.
             </p>
+            <PickButton onPick={() => view.openPicker(rg.gameweek)} />
             <ul className="gw__list">
               {plan && plan.notMade > 0 && <li>Not made: {plan.notMade} more of the Wildcard&rsquo;s transfers</li>}
             </ul>

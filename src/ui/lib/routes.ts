@@ -1,7 +1,7 @@
 import type { Decision, GameweekId, PlayerId, ReplayPolicy, Route } from "../../engine/types";
 import type { TreeData } from "../model";
 import { CHIP_LABEL, POLICY_LABEL } from "./format";
-import { isWildcardDecision, isWildcardHit, wildcardPlanOf } from "./wildcard";
+import { isCustomPick, isWildcardDecision, isWildcardHit, wildcardPlanOf } from "./wildcard";
 
 export const ACTUAL_ID = "actual";
 
@@ -93,6 +93,10 @@ export function buildBranches(data: TreeData): Branch[] {
         const k = plan.freeTransfers;
         title = hit ? `No Wildcard: ${k + 1} transfers (one \u22124 hit)` : `No Wildcard: ${k} free transfer${k === 1 ? "" : "s"}`;
         short = hit ? "No Wildcard + \u22124 hit" : "No Wildcard";
+        if (isCustomPick(route)) {
+          title = "No Wildcard: your pick";
+          short = "No Wildcard \u00B7 your pick";
+        }
       }
     } else {
       const from = route.key.freezeFrom;

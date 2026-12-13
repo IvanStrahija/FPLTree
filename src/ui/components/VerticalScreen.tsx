@@ -144,7 +144,7 @@ function Blocks({ blocks, ctx, screenId }: { blocks: VBlock[]; ctx: VCtx; screen
 }
 
 /** Where a route starts: what it changes and what it blocked. */
-function Intro({ node }: { node: ForkNode }) {
+function Intro({ node, view }: { node: ForkNode; view: TreeView }) {
   const tone = toneOf(node.deltaSeason);
   const base = spanBaseName(node.span, node.startGw);
   return (
@@ -155,7 +155,7 @@ function Intro({ node }: { node: ForkNode }) {
         {toneGlyph(tone)} {node.deltaSeason === 0 ? `Same as ${base}` : `${fmtDelta(node.deltaSeason)} vs ${base}`}
       </p>
       {node.depth > 0 && <p className="vintro__sub">{fmtDelta(node.deltaParent)} vs {node.from ? `the route where you ${node.from}` : "this branch"}</p>}
-      {node.plan && <PlanNote plan={node.plan} inline stack />}
+      {node.plan && <PlanNote plan={node.plan} inline stack onPick={() => view.openPicker(node.startGw)} />}
       <Blocked node={node} inline />
       <p className="vintro__sub">Same as your real season up to GW{node.startGw}. From here it is replayed with this change.</p>
     </section>
@@ -203,7 +203,7 @@ function End({ screen, ctx }: { screen: VScreen; ctx: VCtx }) {
 export function VerticalScreen({ screen, ctx }: { screen: VScreen; ctx: VCtx }) {
   return (
     <div className="vs" data-screen={screen.id}>
-      {screen.node && <Intro node={screen.node} />}
+      {screen.node && <Intro node={screen.node} view={ctx.view} />}
       <div className="vs__col">
         <Blocks blocks={screen.blocks} ctx={ctx} screenId={screen.id} />
         <End screen={screen} ctx={ctx} />

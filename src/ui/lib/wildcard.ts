@@ -19,7 +19,8 @@ export const isWildcardDecision = (d: Decision | undefined): boolean => !!d && d
 const freeTransfers = (k: number): string => (k === 0 ? "no transfers" : k === 1 ? "free transfer" : `${k} free transfers`);
 
 /** "If you'd used your 2 free transfers instead of the Wildcard" (+ " and taken one −4 hit" on the hit variant). */
-export function wildcardQuestion(plan: WildcardPlan | null, opts: { hit?: boolean; nested?: boolean } = {}): string {
+export function wildcardQuestion(plan: WildcardPlan | null, opts: { hit?: boolean; nested?: boolean; custom?: boolean } = {}): string {
+  if (opts.custom) return `If you'd ${opts.nested ? "also " : ""}made only your chosen Wildcard transfers`;
   if (!plan) return opts.nested ? "If you'd also skipped Wildcard" : "If you hadn't played Wildcard";
   const also = opts.nested ? "also " : "";
   const base = plan.freeTransfers === 0 ? `If you'd ${also}made no transfers instead of the Wildcard` : `If you'd ${also}used your ${freeTransfers(plan.freeTransfers)} instead of the Wildcard`;
@@ -49,13 +50,24 @@ export interface PlanText {
   skipped: { name: string; why: string }[];
   /** All of it on one line: "Kept (players you held longest): Gross, Mbeumo · Not made: 6 more · Skipped: Isak (not enough money)". */
   line: string;
+  /** Your own pick (not the kept-longest default). */
+  custom: boolean;
+  hits: number;
 }
 
-export function planText(plan: WildcardPlan, data: TreeData): PlanText {
+export const isCustomPick = (r: Route): boolean => r.key.wildcardPick !== undefined;
+
+export function planText(plan: WildcardPlan, data: TreeData, custom = false): PlanText {
   const kept = plan.kept.map((t) => playerName(data, t.playerIn));
   const skipped = plan.skipped.map((s) => ({ name: playerName(data, s.transfer.playerIn), why: skipReasonText(s.reason, data) }));
+  if (custom) {
+    const parts = [kept.length > 0 ? `Your pick: ${kept.join(", ")}` : "Your pick: none"];
+    if (plan.hits > 0) parts.push(`${plan.hits} hit${plan.hits === 1 ? "" : "s"} (\u2212${plan.hits * 4})`);
+    if (skipped.length > 0) parts.push(`Skipped: ${skipped.map((s) => `${s.name} (${s.why})`).join(", ")}`);
+    return { kept, notMade: plan.dropped.length, skipped, line: parts.join(" \u00B7 "), custom: true, hits: plan.hits };
+  }
   const parts = [kept.length > 0 ? `Kept (players you held longest): ${kept.join(", ")}` : "Kept: none"];
   if (plan.dropped.length > 0) parts.push(`Not made: ${plan.dropped.length} more`);
   if (skipped.length > 0) parts.push(`Skipped: ${skipped.map((s) => `${s.name} (${s.why})`).join(", ")}`);
-  return { kept, notMade: plan.dropped.length, skipped, line: parts.join(" \u00B7 ") };
+  return { kept, notMade: plan.dropped.length, skipped, line: parts.join(" \u00B7 "), custom: false, hits: plan.hits };
 }

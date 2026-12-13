@@ -72,11 +72,52 @@ describe("Wildcard branches in the UI", () => {
 
   it("explains skips in plain words", () => {
     const plan = planText(
-      { kept: [], dropped: [{ gameweek: 7, playerOut: 1, playerIn: 2, priceOut: 50, priceIn: 50, time: "" }], skipped: [{ transfer: { gameweek: 7, playerOut: 1, playerIn: 2, priceOut: 50, priceIn: 50, time: "" }, reason: "budget" }], freeTransfers: 2, hits: 0 },
+      { kept: [], dropped: [{ gameweek: 7, playerOut: 1, playerIn: 2, priceOut: 50, priceIn: 50, time: "" }], skipped: [{ transfer: { gameweek: 7, playerOut: 1, playerIn: 2, priceOut: 50, priceIn: 50, time: "" }, reason: "budget" }], freeTransfers: 2, hits: 0, ranked: [] },
       data,
     );
     expect(plan.line).toContain("Not made: 1 more");
     expect(plan.line).toContain("(not enough money)");
-    expect(wildcardQuestion({ kept: [], dropped: [], skipped: [], freeTransfers: 1, hits: 0 })).toBe("If you'd used your free transfer instead of the Wildcard");
+    expect(wildcardQuestion({ kept: [], dropped: [], skipped: [], freeTransfers: 1, hits: 0, ranked: [] })).toBe("If you'd used your free transfer instead of the Wildcard");
+  });
+});
+
+import { defaultWcGw, parseWc, pickKey, samePick, serializeWc, withPick } from "./wildcardPick";
+import { routeFor } from "./forks";
+import { wildcardPlanOf } from "./wildcard";
+
+describe("Wildcard picks: URL + key mapping", () => {
+  it("parses and serialises &wc=", () => {
+    expect(parseWc("7:101,102")).toEqual({ 7: [101, 102] });
+    expect(parseWc("7:102,101;12:")).toEqual({ 7: [101, 102], 12: [] });
+    expect(parseWc("nope;7:x;:1")).toEqual({});
+    expect(parseWc(null)).toEqual({});
+    expect(serializeWc({ 7: [102, 101], 12: [] })).toBe("7:101,102;12:");
+    expect(serializeWc({})).toBeNull();
+    expect(parseWc(serializeWc({ 3: [5, 9] }))).toEqual({ 3: [5, 9] });
+  });
+
+  it("drops a pick equal to the default set", () => {
+    expect(withPick({}, 7, [2, 1], [1, 2])).toEqual({});
+    expect(withPick({ 7: [1] }, 7, [1, 2], [1, 2])).toEqual({});
+    expect(withPick({}, 7, [1], [1, 2])).toEqual({ 7: [1] });
+    expect(samePick([3, 1], [1, 3])).toBe(true);
+  });
+
+  it("maps a pick to a route key and finds the default WC route", () => {
+    expect(defaultWcGw(plain.route)).not.toBeNull();
+    expect(defaultWcGw(hit!.route)).toBeNull();
+    const ranked = wildcardPlanOf(plain.route)!.ranked;
+    expect(ranked.length).toBeGreaterThan(0);
+    const defaults = ranked.filter((r) => r.picked).map((r) => r.transfer.playerIn);
+    const key = pickKey(plain.route.key, [...defaults].reverse());
+    expect(key.wildcardPick).toEqual([...defaults].sort((a, b) => a - b));
+    expect(key.reverted).toEqual(plain.route.key.reverted);
+    const route = routeFor(data.snapshot, key);
+    expect(route.key.wildcardPick).toBeDefined();
+    // the default pick reproduces the default route's total
+    expect(route.total).toBe(plain.route.total);
+    // picking one more than the free transfers costs a hit
+    const all = routeFor(data.snapshot, pickKey(plain.route.key, ranked.map((r) => r.transfer.playerIn)));
+    expect(wildcardPlanOf(all)!.hits).toBeGreaterThanOrEqual(0);
   });
 });

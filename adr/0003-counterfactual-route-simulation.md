@@ -169,7 +169,10 @@ transfer for it."* Treating "no Wildcard" as "no transfers that week" underrates
 - **Freeze** variant: unchanged (no transfers that GW, then no transfers at all).
 - The Wildcard GW of these routes records the plan (kept, dropped, skipped, FTs, hits) so the UI
   can say *"you'd have used your 2 free transfers on Gross and X (the players you kept longest)"*.
-- Later (not built): let the user pick which Wildcard transfers they'd still have made.
+- **Your pick** (2026-12-13): the user can choose which of the Wildcard's net transfers they'd still
+  have made (`RouteKey.wildcardPick`, the incoming players). Exactly those are applied, in rank
+  order, with the normal legality rules; any beyond the Route's free transfers cost −4 hits. The
+  route is simulated on demand in the browser. URL: `&wc=<gw>:<player ids>`.
 4. Route GW points = Σ(points × multiplier over the scoring XI) − hits.
 
 ### 4a. Lenses: Best Captain and Best 11 (2026-12-13)

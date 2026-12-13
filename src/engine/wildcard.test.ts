@@ -265,3 +265,88 @@ describe("Freeze variant of the Wildcard decision is unchanged", () => {
     expect(gwOf(r, 4).transfersSkipped.map((s) => s.reason)).toEqual(["frozen"]);
   });
 });
+
+describe("wildcardPick: choose which net WC transfers to still make", () => {
+  const snap = wcAt(3, SEVEN, [{ gw: 4 }]); // 2 FT; ranks by id: 101..105, 111, 112
+  const pick = (ids: number[]) => simulate(snap, { reverted: ["c:3:wildcard"], policy: "follow-slot", wildcardPick: ids });
+  const plan = (r: Route) => gwOf(r, 3).wildcardPlan!;
+
+  it("ranked lists every net pair in rank order with held GWs; the default route pre-checks its kept ones", () => {
+    const p = plan(noWc(snap, 3));
+    expect(p.ranked!.map((r) => r.transfer.playerIn)).toEqual([101, 102, 103, 104, 105, 111, 112]);
+    expect(p.ranked!.filter((r) => r.picked).map((r) => r.transfer.playerIn)).toEqual([101, 102]);
+    expect(p.ranked![0]).toMatchObject({ heldGws: 2, stillOwned: true }); // GW3 and GW4, the latest
+    expect(p.ranked![0].transfer).toMatchObject({ playerOut: 8, priceIn: 50 });
+    expect(plan(noWc(snap, 3, 1)).ranked!.filter((r) => r.picked)).toHaveLength(3);
+  });
+
+  it("picking none makes no transfers, no hit, and banks the FTs (still follow-slot)", () => {
+    const r = pick([]);
+    expect(plan(r).kept).toHaveLength(0);
+    expect(plan(r).dropped).toHaveLength(7);
+    expect(plan(r).ranked!.some((x) => x.picked)).toBe(false);
+    expect(gwOf(r, 3).hitPoints).toBe(0);
+    expect(gwOf(r, 4).freeTransfers).toBe(3); // 2 + 1
+    expect(r.key.policy).toBe("follow-slot");
+  });
+
+  it("picking the default's kept set reproduces the default route exactly", () => {
+    const base = noWc(snap, 3);
+    const r = pick([102, 101]);
+    expect(r.gameweeks).toEqual(base.gameweeks);
+    expect(r.total).toBe(base.total);
+    expect(r.key.wildcardPick).toEqual([101, 102]); // stored ascending
+  });
+
+  it("a lower-ranked pair alone is made on its own", () => {
+    const r = pick([112]);
+    expect(gwOf(r, 3).transfersApplied.map((t) => [t.playerOut, t.playerIn])).toEqual([[4, 112]]);
+    expect(plan(r).ranked!.filter((x) => x.picked).map((x) => x.transfer.playerIn)).toEqual([112]);
+    expect(gwOf(r, 3).hitPoints).toBe(0);
+  });
+
+  it("transfers beyond the free transfers cost hits: picked - FTs", () => {
+    const all = pick([101, 102, 103, 104, 105, 111, 112]);
+    expect(gwOf(all, 3).transfersApplied).toHaveLength(7);
+    expect(gwOf(all, 3).hitPoints).toBe(20);
+    expect(plan(all).hits).toBe(5);
+    expect(plan(all).dropped).toHaveLength(0);
+    expect(gwOf(all, 3).converged).toBe(true);
+    expect(gwOf(all, 4).freeTransfers).toBe(1);
+    expect(gwOf(pick([101, 102, 103]), 3).hitPoints).toBe(4);
+    expect(gwOf(pick([101, 102]), 3).hitPoints).toBe(0);
+  });
+
+  it("illegal picks are skipped with a reason and do not count towards hits", () => {
+    const price = (id: number) => (id === 101 || id === 102 ? 80 : id === 12 ? 110 : 50);
+    const s = makeSnapshot({
+      price,
+      gws: [
+        { gw: 1 },
+        { gw: 2, chip: "wildcard", transfers: [{ out: 8, in: 101 }, { out: 9, in: 102 }, { out: 12, in: 103 }] },
+        { gw: 3 },
+      ],
+    });
+    const r = simulate(s, { reverted: ["c:2:wildcard"], policy: "follow-slot", wildcardPick: [101, 102, 103] });
+    const p = gwOf(r, 2).wildcardPlan!;
+    expect(p.skipped.map((x) => [x.transfer.playerIn, x.reason])).toEqual([[101, "budget"], [102, "budget"]]);
+    expect(ins(p.kept)).toEqual([103]);
+    expect(p.ranked!.every((x) => x.picked)).toBe(true); // tried = picked
+    expect(gwOf(r, 2).hitPoints).toBe(0);
+  });
+
+  it("wildcardExtra is ignored when a pick is set; keys are order-insensitive and distinct", () => {
+    const a = simulate(snap, { reverted: ["c:3:wildcard"], policy: "follow-slot", wildcardExtra: 1, wildcardPick: [101] });
+    expect(gwOf(a, 3).transfersApplied).toHaveLength(1);
+    const k: RouteKey = { reverted: ["c:3:wildcard"], policy: "follow-slot" };
+    expect(routeKeyId({ ...k, wildcardPick: [112, 101] })).toBe("follow-slot|c:3:wildcard||p101,112");
+    expect(routeKeyId({ ...k, wildcardPick: [101, 112] })).toBe(routeKeyId({ ...k, wildcardPick: [112, 101] }));
+    expect(routeKeyId({ ...k, wildcardPick: [] })).toBe("follow-slot|c:3:wildcard||p");
+    expect(routeKeyId({ ...k, wildcardPick: [] })).not.toBe(routeKeyId(k));
+    expect(routeKeyId(k)).toBe("follow-slot|c:3:wildcard|");
+  });
+
+  it("is deterministic", () => {
+    expect(pick([105, 101])).toEqual(pick([101, 105]));
+  });
+});

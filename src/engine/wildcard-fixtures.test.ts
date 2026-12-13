@@ -13,8 +13,8 @@ const load = (name: string): Snapshot =>
   buildSnapshot(JSON.parse(readFileSync(new URL(`../../test/fixtures/anon/${name}.bundle.json`, import.meta.url), "utf8")) as RawFplBundle);
 
 const CASES = [
-  { name: "manager-b", wc: 7, rows: 8, netPairs: 8, delta: -53, deltaHit: -58 },
-  { name: "manager-c", wc: 3, rows: 56, netPairs: 9, delta: -41, deltaHit: -45 },
+  { name: "manager-b", wc: 7, rows: 8, netPairs: 8, delta: -53, deltaHit: -58, deltaAll: -68, allHits: 4 },
+  { name: "manager-c", wc: 3, rows: 56, netPairs: 9, delta: -41, deltaHit: -45, deltaAll: -71, allHits: 4 },
 ] as const;
 
 for (const c of CASES) {
@@ -134,6 +134,28 @@ for (const c of CASES) {
       expect(gw(frozen).transfersApplied).toHaveLength(0);
       expect(gw(frozen).wildcardPlan).toBeUndefined();
       expect(base.total).toBeGreaterThan(frozen.total); // using the free transfers beats making none
+    });
+
+    it("wildcardPick: the default's kept set reproduces the default route; picking everything pays hits", () => {
+      const plan = gw(base).wildcardPlan!;
+      expect(plan.ranked).toHaveLength(c.netPairs);
+      expect(plan.ranked!.filter((r) => r.picked).map((r) => r.transfer.playerIn).sort((x, y) => x - y)).toEqual(
+        [...plan.kept, ...plan.skipped.map((s) => s.transfer)].map((t) => t.playerIn).sort((x, y) => x - y),
+      );
+      const same = simulate(snap, { reverted: [id], policy: "follow-slot", wildcardPick: plan.ranked!.filter((r) => r.picked).map((r) => r.transfer.playerIn) });
+      expect(same.total).toBe(base.total);
+      expect(same.gameweeks).toEqual(base.gameweeks);
+      const all = simulate(snap, { reverted: [id], policy: "follow-slot", wildcardPick: netIn });
+      const g = gw(all);
+      expect(g.transfersApplied.length + g.transfersSkipped.length).toBe(c.netPairs);
+      expect(g.wildcardPlan!.hits).toBe(Math.max(0, g.transfersApplied.length - g.freeTransfers));
+      expect(g.hitPoints).toBe(4 * g.wildcardPlan!.hits);
+      expect(g.wildcardPlan!.dropped).toHaveLength(0);
+      expect(all.total - actual.total).toBe(c.deltaAll);
+      expect(g.hitPoints).toBe(c.allHits * 4);
+      const none = simulate(snap, { reverted: [id], policy: "follow-slot", wildcardPick: [] });
+      expect(gw(none).transfersApplied).toHaveLength(0);
+      expect(gw(none).hitPoints).toBe(0);
     });
 
     it("is deterministic and buildTree lists the hit variant once, with the follow-slot default", () => {

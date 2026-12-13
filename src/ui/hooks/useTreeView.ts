@@ -9,6 +9,9 @@ import { applyLens, lensKey } from "../lib/lens";
 import type { LensChoice } from "../lib/lens";
 import { LENS_ROUTES, lensParam, parseLens } from "../lib/lensUi";
 import { routeFor } from "../lib/forks";
+import { defaultWcGw, parseWc, pickKey, serializeWc, withPick } from "../lib/wildcardPick";
+import type { WcPicks } from "../lib/wildcardPick";
+import { wildcardPlanOf } from "../lib/wildcard";
 
 export interface BranchRow {
   branch: Branch;
@@ -30,10 +33,20 @@ export function useTreeView(realData: TreeData) {
   // Hindsight lenses (Best Captain / Best 11): every route, trunk included, is re-scored under the same lens, so all
   // deltas are lens vs lens. `data` is the lensed view of the season; `realData` is what you really played.
   const [lens, setLensState] = useState<LensChoice>(() => parseLens(new URLSearchParams(globalThis.location?.search ?? "").get("lens")));
-  const data = useMemo<TreeData>(
-    () => (lensKey(lens) === null ? realData : { ...realData, actual: applyLens(realData.actual, lens), branches: realData.branches.map((r) => applyLens(r, lens)) }),
-    [realData, lens],
-  );
+  // Your own choice of Wildcard transfers (&wc=7:101,102): the default "No Wildcard" branch is swapped for that route.
+  const [wcPicks, setWcPicksState] = useState<WcPicks>(() => parseWc(new URLSearchParams(globalThis.location?.search ?? "").get("wc")));
+  const data = useMemo<TreeData>(() => {
+    const hasPick = Object.keys(wcPicks).length > 0;
+    if (lensKey(lens) === null && !hasPick) return realData;
+    const branches = realData.branches.map((r) => {
+      const gw = defaultWcGw(r);
+      const ids = gw !== null ? wcPicks[gw] : undefined;
+      // (same on-demand simulation the story canvas uses for nested forks)
+      const base = ids ? routeFor(realData.snapshot, pickKey(r.key, ids)) : r;
+      return applyLens(base, lens);
+    });
+    return { ...realData, actual: applyLens(realData.actual, lens), branches };
+  }, [realData, lens, wcPicks]);
   /** Points the lens adds to your real trunk over the season so far. */
   const lensGain = data.actual.total - realData.actual.total;
   /** What each lens alone would add to your real season (always vs your real picks, whatever lens is on). */
@@ -70,6 +83,26 @@ export function useTreeView(realData: TreeData) {
     return m;
   }, [data, branches, extras]);
   const branchById = useMemo(() => new Map([...branches, ...extras].map((b) => [b.id, b])), [branches, extras]);
+
+  /** Which Wildcard's picker is open (its GW), or null. */
+  const [picker, setPicker] = useState<GameweekId | null>(null);
+  const setWcPick = useCallback(
+    (gw: GameweekId, ids: readonly number[] | null) => {
+      const def = realData.branches.map((r) => (defaultWcGw(r) === gw ? wildcardPlanOf(r, gw) : null)).find(Boolean);
+      const defaultIds = def?.ranked?.filter((x) => x.picked).map((x) => x.transfer.playerIn) ?? [];
+      setWcPicksState((cur) => {
+        const next = ids === null ? Object.fromEntries(Object.entries(cur).filter(([k]) => Number(k) !== gw)) : withPick(cur, gw, ids, defaultIds);
+        const url = new URL(globalThis.location.href);
+        const v = serializeWc(next);
+        if (v) url.searchParams.set("wc", v);
+        else url.searchParams.delete("wc");
+        globalThis.history.replaceState(globalThis.history.state, "", url);
+        return next;
+      });
+      setExtras([]);
+    },
+    [realData],
+  );
 
   const setLens = useCallback((next: LensChoice) => {
     setLensState(next);
@@ -187,6 +220,10 @@ export function useTreeView(realData: TreeData) {
     setSpan,
     lens,
     setLens,
+    wcPicks,
+    setWcPick,
+    picker,
+    openPicker: setPicker,
     lensGain,
     lensRoutes,
     realData,

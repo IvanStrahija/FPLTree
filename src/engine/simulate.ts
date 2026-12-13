@@ -43,7 +43,16 @@ interface Ctx {
   /** Purchase price, on the Actual Route, of the player each real transfer sold. */
   actualOutPurchase: Map<Transfer, Money>;
   /** Per Wildcard GW: the NET transfers of that GW, in rank order (see wildcardNetPairs). */
-  wildcardPairs: Map<GameweekId, Transfer[]>;
+  wildcardPairs: Map<GameweekId, RankedPair[]>;
+}
+
+/** A net Wildcard transfer with the numbers it was ranked by. */
+interface RankedPair {
+  transfer: Transfer;
+  /** Consecutive GWs the incoming player stayed on the Actual Route from the WC GW (Free Hit GWs skipped). */
+  heldGws: number;
+  /** Still in the Actual Route's squad at the latest GW. */
+  stillOwned: boolean;
 }
 
 /**
@@ -59,7 +68,7 @@ function wildcardNetPairs(
   mgIndex: number,
   pre: Set<PlayerId>,
   post: Set<PlayerId>,
-): Transfer[] {
+): RankedPair[] {
   const mg = snapshot.managerGameweeks[mgIndex];
   const pos = (p: PlayerId) => snapshot.players[p]?.position;
   const outs = [...pre].filter((p) => !post.has(p)).sort((a, b) => a - b);
@@ -91,15 +100,15 @@ function wildcardNetPairs(
     usedOut.add(o);
   }
 
-  const keptFor = (player: PlayerId): number => {
+  const keptFor = (player: PlayerId): { n: number; still: boolean } => {
     let n = 0;
     for (let j = mgIndex; j < snapshot.managerGameweeks.length; j++) {
       const g = snapshot.managerGameweeks[j];
       if (g.chip === "freehit") continue;
-      if (!g.chosenLineup.some((p) => p.player === player)) break;
+      if (!g.chosenLineup.some((p) => p.player === player)) return { n, still: false };
       n++;
     }
-    return n;
+    return { n, still: true };
   };
 
   const ranked = [...pairOf.entries()].map(([playerIn, playerOut]) => {
@@ -113,10 +122,11 @@ function wildcardNetPairs(
       priceOut: sale?.priceOut ?? 0,
       time: buy?.time ?? "",
     };
-    return { t, kept: keptFor(playerIn) };
+    const k = keptFor(playerIn);
+    return { t, kept: k.n, still: k.still };
   });
   ranked.sort((a, b) => b.kept - a.kept || b.t.priceIn - a.t.priceIn || a.t.playerIn - b.t.playerIn);
-  return ranked.map((r) => r.t);
+  return ranked.map((r) => ({ transfer: r.t, heldGws: r.kept, stillOwned: r.still }));
 }
 
 const ctxCache = new WeakMap<Snapshot, Ctx>();
@@ -129,7 +139,7 @@ function getCtx(snapshot: Snapshot): Ctx {
   const cached = ctxCache.get(snapshot);
   if (cached) return cached;
   const actualOutPurchase = new Map<Transfer, Money>();
-  const wildcardPairs = new Map<GameweekId, Transfer[]>();
+  const wildcardPairs = new Map<GameweekId, RankedPair[]>();
   const first = snapshot.managerGameweeks[0];
   if (first) {
     const purchase = new Map<PlayerId, Money>();
@@ -144,7 +154,7 @@ function getCtx(snapshot: Snapshot): Ctx {
       }
       if (prePurchase) {
         const pairs = wildcardNetPairs(snapshot, idx, new Set(prePurchase.keys()), new Set(purchase.keys()));
-        for (const pair of pairs) actualOutPurchase.set(pair, prePurchase.get(pair.playerOut) ?? pair.priceOut);
+        for (const { transfer: pair } of pairs) actualOutPurchase.set(pair, prePurchase.get(pair.playerOut) ?? pair.priceOut);
         wildcardPairs.set(mg.gameweek, pairs);
       }
     });
@@ -194,7 +204,8 @@ function cloneState(s: State): State {
 
 export function routeKeyId(key: RouteKey): string {
   const base = `${key.policy}|${[...key.reverted].sort().join(",")}|${key.freezeFrom ?? ""}`;
-  return key.wildcardExtra ? `${base}|x${key.wildcardExtra}` : base;
+  const withExtra = key.wildcardExtra ? `${base}|x${key.wildcardExtra}` : base;
+  return key.wildcardPick ? `${withExtra}|p${[...key.wildcardPick].sort((a, b) => a - b).join(",")}` : withExtra;
 }
 
 /** Position of a Decision in transfer order (gw * 1000 + index within the GW), for Freeze cuts. */
@@ -334,7 +345,11 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
   const { rules } = snapshot;
   const ctx = getCtx(snapshot);
   const reverted = new Set(key.reverted);
-  const outKey: RouteKey = { ...key, reverted: [...key.reverted].sort() };
+  const outKey: RouteKey = {
+    ...key,
+    reverted: [...key.reverted].sort(),
+    ...(key.wildcardPick ? { wildcardPick: [...key.wildcardPick].sort((a, b) => a - b) } : {}),
+  };
 
   let cut = Infinity;
   if (key.policy === "freeze") {
@@ -403,11 +418,16 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
         if (chipActual === "wildcard" && chipReverted && key.policy === "follow-slot") {
           // "No Wildcard" (adr/0003 §4): the Manager would have used their free transfers on the best of
           // the Wildcard's net transfers (ranked without hindsight), greedily, skipping illegal ones.
-          const pairs = ctx.wildcardPairs.get(gw) ?? [];
-          const limit = Math.min(ftBefore + (key.wildcardExtra ?? 0), pairs.length);
+          // With `wildcardPick` exactly the picked pairs are tried (no free-transfer limit, extra transfers
+          // cost hits); `wildcardExtra` is then ignored.
+          const ranked = ctx.wildcardPairs.get(gw) ?? [];
+          const pick = key.wildcardPick ? new Set(key.wildcardPick) : null;
+          const limit = Math.min(ftBefore + (key.wildcardExtra ?? 0), ranked.length);
           const dropped: Transfer[] = [];
-          for (const pair of pairs) {
-            const drop = applied.length >= limit;
+          const picked = new Set<PlayerId>();
+          for (const { transfer: pair } of ranked) {
+            const drop = pick ? !pick.has(pair.playerIn) : applied.length >= limit;
+            if (!drop) picked.add(pair.playerIn);
             const res = processTransfers(
               snapshot,
               ctx,
@@ -426,6 +446,12 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
             skipped,
             freeTransfers: ftBefore,
             hits: Math.max(0, applied.length - ftBefore),
+            ranked: ranked.map((r) => ({
+              transfer: r.transfer,
+              heldGws: r.heldGws,
+              stillOwned: r.stillOwned,
+              picked: picked.has(r.transfer.playerIn),
+            })),
           };
         } else {
           const flags: TransferFlags = { reverted: [], frozen: [] };
