@@ -51,6 +51,8 @@ export function newSkips(route: Route, parent: Route | null, data: TreeData): Bl
   const inherited = new Set(parent ? parent.gameweeks.flatMap((g) => g.transfersSkipped.map((s) => skipKey(s.transfer))) : []);
   const out: Blocked[] = [];
   for (const g of route.gameweeks) {
+    // (a replaced Wildcard lists its skips in the plan, in words of its own)
+    if (g.wildcardPlan) continue;
     for (const s of g.transfersSkipped) {
       if (inherited.has(skipKey(s.transfer))) continue;
       const why = skipWhy(s.reason, s.transfer, data);

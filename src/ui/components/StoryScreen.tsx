@@ -7,6 +7,7 @@ import { NoDecisions } from "./States";
 import { StoryCanvas } from "./StoryCanvas";
 import { VerticalStory } from "./VerticalStory";
 import { spanCaption } from "../lib/spanText";
+import { WildcardPicker } from "./WildcardPicker";
 import { ShareButton } from "./ShareButton";
 import { LensNote, LensToggles } from "./LensToggles";
 import { SpanFloat } from "./SpanFloat";
@@ -70,6 +71,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
       )}
       {phone && <SpanFloat span={view.span} latestGw={data.latestGw} onChange={view.setSpan} />}
       <GwDetail view={view} />
+      <WildcardPicker view={view} />
     </div>
   );
 }

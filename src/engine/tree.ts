@@ -33,6 +33,14 @@ export function buildTree(snapshot: Snapshot): { actual: Route; branches: Route[
     for (const policy of policyMatters ? POLICIES : (["follow-slot"] as const)) {
       branches.push(run({ reverted: [d.id], policy }));
     }
+    if (d.kind === "chip" && d.chip === "wildcard") {
+      // "No Wildcard, plus one −4 hit": one more net WC transfer than the free transfers allow. When that
+      // changes nothing (no extra pair left, or it was illegal) it would duplicate the default route.
+      const plain = run({ reverted: [d.id], policy: "follow-slot" });
+      const hit = run({ reverted: [d.id], policy: "follow-slot", wildcardExtra: 1 });
+      const n = (r: Route) => r.gameweeks.find((g) => g.gameweek === d.gameweek)?.transfersApplied.length ?? 0;
+      if (n(hit) > n(plain)) branches.push(hit);
+    }
   }
 
   // Baseline first, then a freeze from each later GW that has permanent transfers *and* follows an

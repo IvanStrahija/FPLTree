@@ -135,9 +135,10 @@ export function ghostHeight(n: ForkNode): number {
   if (n.from) h += 18;
   if (n.blocked.atFork.length > 0) h += 22 + Math.min(n.blocked.atFork.length, 3) * 17;
   if (n.blocked.later.length > 0) h += 18;
+  if (n.plan) h += 40 + (1 + (n.plan.notMade > 0 ? 1 : 0) + (n.plan.skipped.length > 0 ? 1 : 0)) * 30;
   return h;
 }
-export const labelHeight = (n: ForkNode): number => (hasKnockOns(n.blocked) ? 92 : 64);
+export const labelHeight = (n: ForkNode): number => (hasKnockOns(n.blocked) ? 92 : 64) + (n.plan ? 64 : 0);
 
 interface Item {
   node: ForkNode;

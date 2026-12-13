@@ -286,13 +286,25 @@ describe("free-transfer bank and hits", () => {
     expect(gwOf(r, 12).converged).toBe(true);
   });
 
-  it("reverting the wildcard drops its transfers and still banks the free transfer", () => {
-    const rr = revert(snap, "follow-slot", "c:10:wildcard");
+  it("FREEZE variant: reverting the wildcard drops its transfers and still banks the free transfer", () => {
+    const rr = revert(snap, "freeze", "c:10:wildcard");
     expect(gwOf(rr, 10).chip).toBeNull();
     expect(gwOf(rr, 10).transfersApplied).toHaveLength(0);
     expect(gwOf(rr, 10).transfersSkipped).toHaveLength(0);
+    expect(gwOf(rr, 10).wildcardPlan).toBeUndefined();
     expect(gwOf(rr, 11).freeTransfers).toBe(3);
     expect(gwOf(rr, 10).squad).toEqual(gwOf(r, 9).squad);
+    expect(rr.divergesAt).toBe(10);
+  });
+
+  it("follow-slot (default No Wildcard): the free transfers are used on the top-ranked net WC transfers", () => {
+    const rr = revert(snap, "follow-slot", "c:10:wildcard");
+    expect(gwOf(rr, 10).chip).toBeNull();
+    expect(gwOf(rr, 10).freeTransfers).toBe(2);
+    // all six incoming players stay equally long and cost the same, so the lower player ids rank first
+    expect(gwOf(rr, 10).transfersApplied.map((t) => [t.playerOut, t.playerIn])).toEqual([[101, 106], [102, 107]]);
+    expect(gwOf(rr, 10).hitPoints).toBe(0);
+    expect(gwOf(rr, 11).freeTransfers).toBe(1); // 2 - 2 + 1: the transfers consumed the bank
     expect(rr.divergesAt).toBe(10);
   });
 

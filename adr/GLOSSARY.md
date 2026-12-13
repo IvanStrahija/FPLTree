@@ -35,6 +35,11 @@ _Avoid_: picks (API term), formation
 A one-off boost: Wildcard, Free Hit, Bench Boost or Triple Captain. Since 2025/26 each chip can be
 played twice, once in each half of the season.
 
+**Wildcard Plan**:
+On a route that reverts a Wildcard, the free-transfer version of it: which of the Wildcard's net
+transfers were kept (the incoming players held longest), dropped, or skipped as illegal
+(adr/0003 §4b).
+
 **Hit**:
 The 4-point deduction for each transfer beyond the available free transfers.
 _Avoid_: penalty, cost

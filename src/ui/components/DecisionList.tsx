@@ -10,6 +10,8 @@ interface Row {
   decision: Decision;
   name: string;
   byPolicy: Partial<Record<ReplayPolicy, BranchRow>>;
+  /** A reverted Wildcard only: the "No Wildcard, plus one −4 hit" variant. */
+  hit?: BranchRow;
 }
 
 const KIND: Record<Decision["kind"], string> = { transfer: "Transfer", "transfer-set": "All transfers", chip: "Chip" };
@@ -24,9 +26,14 @@ export function DecisionList({ view }: { view: TreeView }) {
     () =>
       data.decisions.map((decision) => {
         const byPolicy: Row["byPolicy"] = {};
+        let hit: BranchRow | undefined;
         for (const r of view.rows) {
           const key = r.branch.route.key;
-          if (key.freezeFrom === undefined && key.reverted.length === 1 && key.reverted[0] === decision.id) byPolicy[r.branch.policy] = r;
+          // exact match: the Wildcard "plus one −4 hit" variant shares the reverted Decision with the default route
+          if (key.freezeFrom === undefined && key.reverted.length === 1 && key.reverted[0] === decision.id) {
+            if (key.wildcardExtra) hit = r;
+            else byPolicy[r.branch.policy] = r;
+          }
         }
         // Freeze routes are cut at a GW: they answer "what if I'd stopped transferring here" for a GW's whole
         // transfer set, so show them on the set (or on the only transfer of that GW).
@@ -38,7 +45,7 @@ export function DecisionList({ view }: { view: TreeView }) {
             ?? (decision.gameweek === firstTransferGw ? view.rows.find((r) => r.branch.route.key.freezeFrom === 1) : undefined);
           if (cut) byPolicy.freeze = cut;
         }
-        return { decision, name: describeDecision(decision, data), byPolicy };
+        return { decision, name: describeDecision(decision, data), byPolicy, hit };
       }),
     [data, view.rows],
   );
@@ -61,7 +68,7 @@ export function DecisionList({ view }: { view: TreeView }) {
     });
   }, [all, w, sort]);
 
-  const maxAbs = Math.max(1, ...rows.flatMap((r) => Object.values(r.byPolicy).map((b) => Math.abs(b.delta))));
+  const maxAbs = Math.max(1, ...rows.flatMap((r) => [...Object.values(r.byPolicy), ...(r.hit ? [r.hit] : [])].map((b) => Math.abs(b.delta))));
   const hidden = all.length - rows.length;
 
   const th = (key: SortKey, label: string, className = "") => {
@@ -80,10 +87,8 @@ export function DecisionList({ view }: { view: TreeView }) {
     );
   };
 
-  /** The delta button of one decision under one policy (null when that route doesn't exist). */
-  const policyButton = (r: Row, policy: ReplayPolicy) => {
-    const row = r.byPolicy[policy];
-    if (!row) return null;
+  /** The delta button of one route (null when it doesn't exist). */
+  const deltaButton = (row: BranchRow, aria: string) => {
     const tone = toneOf(row.delta);
     const selected = view.selected.includes(row.branch.id);
     return (
@@ -94,7 +99,7 @@ export function DecisionList({ view }: { view: TreeView }) {
         onPointerEnter={() => view.setHover(row.branch.id)}
         onPointerLeave={() => view.setHover(null)}
         aria-pressed={selected}
-        aria-label={`${r.name}, ${POLICY_LABEL[policy]}: ${fmtDelta(row.delta)} points`}
+        aria-label={`${aria}: ${fmtDelta(row.delta)} points`}
       >
         <span className={`delta delta--${tone}`}>
           {toneGlyph(tone)} {fmtDelta(row.delta)}
@@ -103,6 +108,24 @@ export function DecisionList({ view }: { view: TreeView }) {
           <i className={`dl__fill dl__fill--${tone}`} style={{ width: `${(Math.abs(row.delta) / maxAbs) * 100}%` }} />
         </span>
       </button>
+    );
+  };
+
+  /** The delta button of one decision under one policy (null when that route doesn't exist). Under Follow-the-slot a Wildcard also shows its "plus one −4 hit" variant. */
+  const policyButton = (r: Row, policy: ReplayPolicy) => {
+    const row = r.byPolicy[policy];
+    if (!row) return null;
+    const hit = policy === "follow-slot" ? r.hit : undefined;
+    return (
+      <>
+        {deltaButton(row, `${r.name}, ${POLICY_LABEL[policy]}`)}
+        {hit && (
+          <div className="dl__hit">
+            <span className="dl__hitlabel">and one &minus;4 hit</span>
+            {deltaButton(hit, `${r.name}, no Wildcard plus one \u22124 hit`)}
+          </div>
+        )}
+      </>
     );
   };
 

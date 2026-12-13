@@ -767,3 +767,157 @@
   border: 1px solid rgba(198, 243, 106, 0.5);
   color: var(--accent);
 }
+
+/* Analyst: the Wildcard "plus one −4 hit" variant sits under its default route */
+.dl__hit {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+}
+.dl__hitlabel {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* "Choose your transfers" (Wildcard picker) */
+.wcp__open {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wcp__open:hover {
+  background: rgba(198, 243, 106, 0.14);
+}
+.wcp__intro {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+.wcp__sum {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(198, 243, 106, 0.4);
+  background: rgba(198, 243, 106, 0.07);
+  font-size: 14px;
+}
+.wcp__sum b {
+  font-family: var(--mono);
+  font-size: 16px;
+}
+.wcp__list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.wcp__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  cursor: pointer;
+}
+.wcp__row.is-on {
+  border-color: rgba(198, 243, 106, 0.55);
+  background: rgba(198, 243, 106, 0.08);
+}
+.wcp__row.is-skipped {
+  border-style: dashed;
+  border-color: var(--down);
+}
+.wcp__row input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.wcp__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wcp__names s {
+  color: var(--muted);
+}
+.wcp__main small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wcp__why {
+  color: var(--down) !important;
+}
+/* the picker's box doesn't scroll: its body does, and the buttons are a bar pinned to the bottom edge of the panel */
+.modal__box--side:has(.wcp__actions) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.modal__box--side:has(.wcp__actions) .modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  /* so the last row can scroll fully clear of the bar */
+  padding-bottom: 8px;
+}
+.wcp__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin: 4px -26px 0;
+  padding: 12px 26px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #101e17;
+  border-top: 1px solid var(--line-2);
+  box-shadow: 0 -10px 18px -12px rgba(0, 0, 0, 0.7);
+}
+.wcp__live {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+@media (max-width: 480px) {
+  .wcp__actions {
+    flex-wrap: wrap;
+  }
+  .wcp__live {
+    flex: 1 0 100%;
+  }
+  .wcp__actions .btn {
+    flex: 1;
+  }
+    margin: 4px -18px 0;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+.wcp__actions .btn {
+  white-space: nowrap;
+}
+.wcp__live {
+  font-size: 12.5px;
+}

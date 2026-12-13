@@ -8,6 +8,8 @@ import type { LensChoice } from "../lib/lens";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
+import type { PlanText } from "../lib/wildcard";
+import { PickButton } from "./WildcardPicker";
 
 const activate = (fn: () => void) => (e: KeyboardEvent) => {
   if (e.key === "Enter" || e.key === " ") {
@@ -98,8 +100,43 @@ export function Blocked({ node, inline }: { node: ForkNode; inline?: boolean }) 
   );
 }
 
+/** What a reverted Wildcard became: the free transfers made instead, and what was left out. */
+export function PlanNote({ plan, inline, stack, onPick }: { plan: PlanText; inline?: boolean; stack?: boolean; onPick?: () => void }) {
+  return (
+    <>
+    <span className={inline ? "bl__plan" : "gc__plan"}>
+      <span>
+        {plan.custom ? (
+          <>
+            <b>Your pick</b>: {plan.kept.length > 0 ? plan.kept.join(", ") : "none"}
+            {plan.hits > 0 && ` \u00B7 ${plan.hits} hit${plan.hits === 1 ? "" : "s"} (\u2212${plan.hits * 4})`}
+          </>
+        ) : (
+          <>
+            <b>Kept</b> (players you held longest): {plan.kept.length > 0 ? plan.kept.join(", ") : "none"}
+          </>
+        )}
+      </span>
+      {!plan.custom && plan.notMade > 0 && (
+        <span>
+          {inline && !stack && " \u00B7 "}
+          <b>Not made</b>: {plan.notMade} more
+        </span>
+      )}
+      {plan.skipped.length > 0 && (
+        <span>
+          {inline && !stack && " \u00B7 "}
+          <b>Skipped</b>: {plan.skipped.map((s) => `${s.name} (${s.why})`).join(", ")}
+        </span>
+      )}
+    </span>
+    {onPick && <PickButton onPick={onPick} stop />}
+    </>
+  );
+}
+
 /** A collapsed branch: its question and where it would have ended, by the latest GW. */
-export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
+export function GhostCard({ b, data, hovered, dim, onToggle, onHover, onPick }: { b: BranchLayout; data: TreeData; hovered: boolean; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void; onPick?: () => void }) {
   const tone = toneOf(b.delta);
   const { x, y, w, h } = b.ghost;
   const gwOnly = b.node.span === "gw";
@@ -147,6 +184,7 @@ export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: Bra
           </>
         )}
       </span>
+      {b.node.plan && <PlanNote plan={b.node.plan} onPick={onPick} />}
       <Blocked node={b.node} />
       <span className="gc__go" aria-hidden>
         See the route &rsaquo;
@@ -156,7 +194,7 @@ export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: Bra
 }
 
 /** Title strip above an expanded branch row. */
-export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
+export function BranchLabel({ b, data, dim, onToggle, onHover, onPick }: { b: BranchLayout; data: TreeData; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void; onPick?: () => void }) {
   const tone = toneOf(b.delta);
   return (
     <div
@@ -179,6 +217,7 @@ export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayo
           Collapse &times;
         </button>
       </div>
+      {b.node.plan && <PlanNote plan={b.node.plan} inline onPick={onPick} />}
       <Blocked node={b.node} inline />
     </div>
   );

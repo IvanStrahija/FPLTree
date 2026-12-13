@@ -1,5 +1,5 @@
 // Raw recording -> committable anonymised fixture.
-//   node scripts/anonymize-fixture.ts [rawPath] [outPath]
+//   node scripts/anonymize-fixture.ts [rawPath] [outPath] [anonId] [letter]
 // Usage: node scripts/anonymize-fixture.ts test/fixtures/raw/<team-id>.bundle.json  (output default: test/fixtures/anon/manager-a.bundle.json)
 // Keeps public footballer/club data; drops everything personal (names, leagues, region, joined time...).
 
@@ -11,7 +11,9 @@ import { playersNeeded } from "../src/snapshot/players-needed.ts";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const rawPath = resolve(root, process.argv[2] ?? "test/fixtures/raw/manager.bundle.json");
 const outPath = resolve(root, process.argv[3] ?? "test/fixtures/anon/manager-a.bundle.json");
-const ANON_ID = 1000001;
+// Defaults reproduce manager-a; e.g. `... raw.json out.json 1000002 B` writes "Team B" / "Manager B".
+const ANON_ID = Number(process.argv[4] ?? 1000001);
+const LETTER = process.argv[5] ?? "A";
 
 type Json = Record<string, any>;
 const raw = JSON.parse(readFileSync(rawPath, "utf8")) as Json;
@@ -34,9 +36,9 @@ const entry = {
   id: ANON_ID,
   started_event: raw.entry.started_event,
   current_event: raw.entry.current_event,
-  name: "Team A",
+  name: `Team ${LETTER}`,
   player_first_name: "Manager",
-  player_last_name: "A",
+  player_last_name: LETTER,
 };
 
 const history = {
@@ -73,9 +75,14 @@ const out = { bootstrap, entry, history, transfers, picks, live, elementSummarie
 const text = JSON.stringify(out);
 
 // Safety net: refuse to write if anything personal survived.
-const forbidden = [String(realId), raw.entry.player_first_name, raw.entry.player_last_name, raw.entry.name];
+// Names are matched as whole words (a short first name like "Ege" is a substring of the footballer "Egeli").
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const forbidden = [raw.entry.player_first_name, raw.entry.player_last_name, raw.entry.name];
+if (text.includes(String(realId))) throw new Error(`anonymisation failed: output still contains "${realId}"`);
 for (const f of forbidden) {
-  if (f && text.includes(String(f))) throw new Error(`anonymisation failed: output still contains "${f}"`);
+  if (f && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(String(f))}(?![\\p{L}\\p{N}])`, "u").test(text)) {
+    throw new Error(`anonymisation failed: output still contains "${f}"`);
+  }
 }
 
 mkdirSync(dirname(outPath), { recursive: true });

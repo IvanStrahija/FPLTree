@@ -24,6 +24,7 @@ import type {
   SkipReason,
   Snapshot,
   Transfer,
+  WildcardPlan,
 } from "./types";
 
 interface State {
@@ -41,6 +42,91 @@ interface State {
 interface Ctx {
   /** Purchase price, on the Actual Route, of the player each real transfer sold. */
   actualOutPurchase: Map<Transfer, Money>;
+  /** Per Wildcard GW: the NET transfers of that GW, in rank order (see wildcardNetPairs). */
+  wildcardPairs: Map<GameweekId, RankedPair[]>;
+}
+
+/** A net Wildcard transfer with the numbers it was ranked by. */
+interface RankedPair {
+  transfer: Transfer;
+  /** Consecutive GWs the incoming player stayed on the Actual Route from the WC GW (Free Hit GWs skipped). */
+  heldGws: number;
+  /** Still in the Actual Route's squad at the latest GW. */
+  stillOwned: boolean;
+}
+
+/**
+ * Net transfers of a Wildcard GW, ranked WITHOUT points hindsight. The transfers list records every swap
+ * made during the week (A -> B -> C is two rows), so reduce to the squad difference: players out = in the
+ * pre-WC squad but not the post-WC squad, players in = the reverse. Pairs are same-position, preferring the
+ * actual chain (C is paired with the pre-WC player A it replaced), then by player id. The incoming price
+ * is the real price of the final buy. Rank: incoming player kept longest on the Actual Route from the WC
+ * GW onward (Free Hit GWs ignored), then higher purchase price, then lower player id.
+ */
+function wildcardNetPairs(
+  snapshot: Snapshot,
+  mgIndex: number,
+  pre: Set<PlayerId>,
+  post: Set<PlayerId>,
+): RankedPair[] {
+  const mg = snapshot.managerGameweeks[mgIndex];
+  const pos = (p: PlayerId) => snapshot.players[p]?.position;
+  const outs = [...pre].filter((p) => !post.has(p)).sort((a, b) => a - b);
+  const ins = [...post].filter((p) => !pre.has(p)).sort((a, b) => a - b);
+
+  const origin = new Map<PlayerId, PlayerId>();
+  const lastBuy = new Map<PlayerId, Transfer>();
+  const lastSale = new Map<PlayerId, Transfer>();
+  for (const t of mg.transfers) {
+    origin.set(t.playerIn, origin.get(t.playerOut) ?? t.playerOut);
+    lastBuy.set(t.playerIn, t);
+    lastSale.set(t.playerOut, t);
+  }
+
+  const pairOf = new Map<PlayerId, PlayerId>(); // in -> out
+  const usedOut = new Set<PlayerId>();
+  for (const i of ins) {
+    const o = origin.get(i);
+    if (o !== undefined && outs.includes(o) && !usedOut.has(o) && pos(o) === pos(i)) {
+      pairOf.set(i, o);
+      usedOut.add(o);
+    }
+  }
+  for (const i of ins) {
+    if (pairOf.has(i)) continue;
+    const o = outs.find((x) => !usedOut.has(x) && pos(x) === pos(i));
+    if (o === undefined) continue;
+    pairOf.set(i, o);
+    usedOut.add(o);
+  }
+
+  const keptFor = (player: PlayerId): { n: number; still: boolean } => {
+    let n = 0;
+    for (let j = mgIndex; j < snapshot.managerGameweeks.length; j++) {
+      const g = snapshot.managerGameweeks[j];
+      if (g.chip === "freehit") continue;
+      if (!g.chosenLineup.some((p) => p.player === player)) return { n, still: false };
+      n++;
+    }
+    return { n, still: true };
+  };
+
+  const ranked = [...pairOf.entries()].map(([playerIn, playerOut]) => {
+    const buy = lastBuy.get(playerIn);
+    const sale = lastSale.get(playerOut);
+    const t: Transfer = {
+      gameweek: mg.gameweek,
+      playerIn,
+      playerOut,
+      priceIn: buy?.priceIn ?? 0,
+      priceOut: sale?.priceOut ?? 0,
+      time: buy?.time ?? "",
+    };
+    const k = keptFor(playerIn);
+    return { t, kept: k.n, still: k.still };
+  });
+  ranked.sort((a, b) => b.kept - a.kept || b.t.priceIn - a.t.priceIn || a.t.playerIn - b.t.playerIn);
+  return ranked.map((r) => ({ transfer: r.t, heldGws: r.kept, stillOwned: r.still }));
 }
 
 const ctxCache = new WeakMap<Snapshot, Ctx>();
@@ -53,20 +139,27 @@ function getCtx(snapshot: Snapshot): Ctx {
   const cached = ctxCache.get(snapshot);
   if (cached) return cached;
   const actualOutPurchase = new Map<Transfer, Money>();
-  const [first, ...rest] = snapshot.managerGameweeks;
+  const wildcardPairs = new Map<GameweekId, RankedPair[]>();
+  const first = snapshot.managerGameweeks[0];
   if (first) {
     const purchase = new Map<PlayerId, Money>();
     for (const p of first.chosenLineup) purchase.set(p.player, priceAt(snapshot, first.gameweek, p.player, 0));
-    for (const mg of rest) {
-      if (mg.chip === "freehit") continue;
+    snapshot.managerGameweeks.forEach((mg, idx) => {
+      if (idx === 0 || mg.chip === "freehit") return;
+      const prePurchase = mg.chip === "wildcard" ? new Map(purchase) : null;
       for (const t of mg.transfers) {
         actualOutPurchase.set(t, purchase.get(t.playerOut) ?? t.priceOut);
         purchase.set(t.playerIn, t.priceIn);
         purchase.delete(t.playerOut);
       }
-    }
+      if (prePurchase) {
+        const pairs = wildcardNetPairs(snapshot, idx, new Set(prePurchase.keys()), new Set(purchase.keys()));
+        for (const { transfer: pair } of pairs) actualOutPurchase.set(pair, prePurchase.get(pair.playerOut) ?? pair.priceOut);
+        wildcardPairs.set(mg.gameweek, pairs);
+      }
+    });
   }
-  const ctx = { actualOutPurchase };
+  const ctx = { actualOutPurchase, wildcardPairs };
   ctxCache.set(snapshot, ctx);
   return ctx;
 }
@@ -110,7 +203,9 @@ function cloneState(s: State): State {
 }
 
 export function routeKeyId(key: RouteKey): string {
-  return `${key.policy}|${[...key.reverted].sort().join(",")}|${key.freezeFrom ?? ""}`;
+  const base = `${key.policy}|${[...key.reverted].sort().join(",")}|${key.freezeFrom ?? ""}`;
+  const withExtra = key.wildcardExtra ? `${base}|x${key.wildcardExtra}` : base;
+  return key.wildcardPick ? `${withExtra}|p${[...key.wildcardPick].sort((a, b) => a - b).join(",")}` : withExtra;
 }
 
 /** Position of a Decision in transfer order (gw * 1000 + index within the GW), for Freeze cuts. */
@@ -250,7 +345,11 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
   const { rules } = snapshot;
   const ctx = getCtx(snapshot);
   const reverted = new Set(key.reverted);
-  const outKey: RouteKey = { ...key, reverted: [...key.reverted].sort() };
+  const outKey: RouteKey = {
+    ...key,
+    reverted: [...key.reverted].sort(),
+    ...(key.wildcardPick ? { wildcardPick: [...key.wildcardPick].sort((a, b) => a - b) } : {}),
+  };
 
   let cut = Infinity;
   if (key.policy === "freeze") {
@@ -293,6 +392,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
     let applied: Transfer[] = [];
     let skipped: TransferResult["skipped"] = [];
     let hitPoints = 0;
+    let wildcardPlan: WildcardPlan | undefined;
 
     if (i === 0) {
       ftBefore = rules.squadSize;
@@ -315,29 +415,69 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
         }
         ft = Math.min(rules.maxFreeTransfers, ftBefore + 1);
       } else {
-        const flags: TransferFlags = { reverted: [], frozen: [] };
-        mg.transfers.forEach((t, idx) => {
-          const isReverted =
-            reverted.has(transferDecisionId(t)) ||
-            reverted.has(transferSetDecisionId(gw)) ||
-            (chipActual === "wildcard" && chipReverted);
-          flags.reverted.push(isReverted);
-          flags.frozen.push(!isReverted && gw * 1000 + idx >= cut);
-        });
-
-        // Validate a GW's transfers as one set first (FPL does); only if the set is impossible on this
-        // route fall back to applying them one by one and skipping the ones that don't fit.
-        const trial = cloneState(st);
-        let res = processTransfers(snapshot, ctx, trial, mg, flags, false);
-        if (violates(snapshot, trial)) {
-          const strictState = cloneState(st);
-          res = processTransfers(snapshot, ctx, strictState, mg, flags, true);
-          st = strictState;
+        if (chipActual === "wildcard" && chipReverted && key.policy === "follow-slot") {
+          // "No Wildcard" (adr/0003 §4): the Manager would have used their free transfers on the best of
+          // the Wildcard's net transfers (ranked without hindsight), greedily, skipping illegal ones.
+          // With `wildcardPick` exactly the picked pairs are tried (no free-transfer limit, extra transfers
+          // cost hits); `wildcardExtra` is then ignored.
+          const ranked = ctx.wildcardPairs.get(gw) ?? [];
+          const pick = key.wildcardPick ? new Set(key.wildcardPick) : null;
+          const limit = Math.min(ftBefore + (key.wildcardExtra ?? 0), ranked.length);
+          const dropped: Transfer[] = [];
+          const picked = new Set<PlayerId>();
+          for (const { transfer: pair } of ranked) {
+            const drop = pick ? !pick.has(pair.playerIn) : applied.length >= limit;
+            if (!drop) picked.add(pair.playerIn);
+            const res = processTransfers(
+              snapshot,
+              ctx,
+              st,
+              { ...mg, transfers: [pair] },
+              { reverted: [drop], frozen: [false] },
+              true,
+            );
+            if (drop) dropped.push(pair);
+            applied.push(...res.applied);
+            skipped.push(...res.skipped);
+          }
+          wildcardPlan = {
+            kept: applied,
+            dropped,
+            skipped,
+            freeTransfers: ftBefore,
+            hits: Math.max(0, applied.length - ftBefore),
+            ranked: ranked.map((r) => ({
+              transfer: r.transfer,
+              heldGws: r.heldGws,
+              stillOwned: r.stillOwned,
+              picked: picked.has(r.transfer.playerIn),
+            })),
+          };
         } else {
-          st = trial;
+          const flags: TransferFlags = { reverted: [], frozen: [] };
+          mg.transfers.forEach((t, idx) => {
+            const isReverted =
+              reverted.has(transferDecisionId(t)) ||
+              reverted.has(transferSetDecisionId(gw)) ||
+              (chipActual === "wildcard" && chipReverted);
+            flags.reverted.push(isReverted);
+            flags.frozen.push(!isReverted && gw * 1000 + idx >= cut);
+          });
+
+          // Validate a GW's transfers as one set first (FPL does); only if the set is impossible on this
+          // route fall back to applying them one by one and skipping the ones that don't fit.
+          const trial = cloneState(st);
+          let res = processTransfers(snapshot, ctx, trial, mg, flags, false);
+          if (violates(snapshot, trial)) {
+            const strictState = cloneState(st);
+            res = processTransfers(snapshot, ctx, strictState, mg, flags, true);
+            st = strictState;
+          } else {
+            st = trial;
+          }
+          applied = res.applied;
+          skipped = res.skipped;
         }
-        applied = res.applied;
-        skipped = res.skipped;
 
         const n = applied.length;
         if (chipActual === "wildcard" && !chipReverted) {
@@ -372,6 +512,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
       ...(captainMoved ? { captainMovedToVice: true } : {}),
       transfersApplied: applied,
       transfersSkipped: skipped,
+      ...(wildcardPlan ? { wildcardPlan } : {}),
       freeTransfers: ftBefore,
       hitPoints,
       grossPoints: scored.grossPoints,
