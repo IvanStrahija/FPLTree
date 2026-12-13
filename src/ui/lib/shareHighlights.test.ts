@@ -129,3 +129,15 @@ describe("card name and link", () => {
     expect(shareUrl("http://localhost:5173/?demo=1&gw=6")).toBe("http://localhost:5173/?demo=1&gw=6");
   });
 });
+
+describe("hindsight totals on the share card", () => {
+  it("are the lensed trunk totals and their gain over the real total, whole season", () => {
+    const m = shareModel(data, nodes);
+    expect(m.lenses.map((l) => l.id)).toEqual(["captain", "xi"]);
+    for (const l of m.lenses) {
+      expect(l.gain).toBe(l.total - data.actual.total);
+      expect(l.gain).toBeGreaterThanOrEqual(0);
+    }
+    expect(m.total).toBe(data.actual.total);
+  });
+});

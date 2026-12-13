@@ -7,6 +7,7 @@ import type { TreeData } from "../model";
 import { CHIP_LABEL, fmtDelta } from "./format";
 import type { ForkNode } from "./forks";
 import { rootNodes } from "./forks";
+import { applyLens } from "./lens";
 import { buildBranches, playerName } from "./routes";
 
 export interface Highlight {
@@ -27,8 +28,19 @@ export interface GlyphBranch {
   highlight: "regret" | "best" | null;
 }
 
+/** What a hindsight lens would have made of the whole real season: its total, and the gain over the real total. */
+export interface LensTotal {
+  id: "captain" | "xi";
+  /** "Best captain", "Best 11" */
+  label: string;
+  total: number;
+  gain: number;
+}
+
 export interface ShareModel {
   total: number;
+  /** Always the whole season on your real squad, whatever lens or span the screen is showing. */
+  lenses: LensTotal[];
   latestGw: number;
   regret: Highlight | null;
   best: Highlight | null;
@@ -78,6 +90,19 @@ export const pickRegret = (nodes: ForkNode[]): ForkNode | null =>
 export const pickBest = (nodes: ForkNode[]): ForkNode | null =>
   nodes.reduce<ForkNode | null>((best, n) => (n.deltaSeason < 0 && (!best || n.deltaSeason < best.deltaSeason) ? n : best), null);
 
+/** The Best captain and Best 11 totals of the real trunk (the same numbers as the hindsight rows in Branches). */
+export function lensTotals(data: TreeData): LensTotal[] {
+  return (
+    [
+      { id: "captain", label: "Best captain", lens: { bestCaptain: true, best11: false } },
+      { id: "xi", label: "Best 11", lens: { bestCaptain: false, best11: true } },
+    ] as const
+  ).map((l) => {
+    const total = applyLens(data.actual, l.lens).total;
+    return { id: l.id, label: l.label, total, gain: total - data.actual.total };
+  });
+}
+
 export function shareModel(data: TreeData, nodes: ForkNode[] = rootNodes(data, buildBranches(data))): ShareModel {
   const regretNode = pickRegret(nodes);
   const bestNode = pickBest(nodes);
@@ -95,6 +120,7 @@ export function shareModel(data: TreeData, nodes: ForkNode[] = rootNodes(data, b
   }));
   return {
     total: data.actual.total,
+    lenses: lensTotals(data),
     latestGw: data.latestGw,
     regret: regretNode ? regretHighlight(regretNode, data) : null,
     best: bestNode ? bestCallHighlight(bestNode, data) : null,
