@@ -10,6 +10,19 @@ export function windowTotal(route: Route, w: ComparisonWindow): number {
 export const windowDelta = (route: Route, actual: Route, w: ComparisonWindow): number =>
   windowTotal(route, w) - windowTotal(actual, w);
 
+/**
+ * What a branch's plus/minus counts.
+ * "season": from the gameweek of its decision to the latest GW (what the app always showed).
+ * "gw": only the gameweek of its decision.
+ */
+export type Span = "season" | "gw";
+
+/** `?span=gw` in the URL means "gw"; anything else (or nothing) means "season". */
+export const parseSpan = (raw: string | null): Span => (raw === "gw" ? "gw" : "season");
+
+/** The one-gameweek window of a decision made in `gw`. */
+export const gwWindow = (gw: number): ComparisonWindow => ({ from: gw, to: gw });
+
 export interface SeriesPoint {
   gw: number;
   /** Running total of netPoints from the window start. */

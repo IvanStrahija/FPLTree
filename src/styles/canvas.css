@@ -988,6 +988,39 @@
   border: 1px solid var(--line-2);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
 }
+.gwnav {
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 26px;
+}
+.gwnav__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+.gwnav > .lensnote {
+  padding: 0 6px 3px;
+  font-size: 12.5px;
+}
+.gwnav__modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  margin-right: -2px;
+  border-right: 1px solid var(--line-2);
+}
+.gwnav__modes {
+  flex: none;
+}
+.gwnav__modes .seg {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  background: transparent;
+  border-color: var(--line-2);
+}
 .gwnav__label {
   font-family: var(--mono);
   font-size: 11px;
@@ -1093,5 +1126,13 @@
   .canvas__collapse {
     bottom: 10px;
     left: 10px;
+  }
+}
+
+/* the GW strip is wide now (mode switches), so "Collapse all" moves to the other corner on desktop */
+@media (min-width: 1000px) {
+  .canvas__collapse {
+    left: auto;
+    right: 14px;
   }
 }

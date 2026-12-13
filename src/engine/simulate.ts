@@ -10,6 +10,7 @@
 // stand-in to the real vice-captain.
 
 import { chipDecisionId, transferDecisionId, transferSetDecisionId } from "./decisions";
+import { computeLenses } from "./lens";
 import { scoreLineup } from "./scoring";
 import type {
   GameweekId,
@@ -379,6 +380,7 @@ export function simulate(snapshot: Snapshot, key: RouteKey): Route {
       bank: st.bank,
       standIns: Object.fromEntries(st.routeOf),
       converged,
+      lens: computeLenses(snapshot, gw, scored, effChip),
     });
   });
 

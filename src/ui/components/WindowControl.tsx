@@ -1,13 +1,16 @@
 import type { ComparisonWindow } from "../../engine/types";
+import type { Span } from "../lib/window";
 
 interface Props {
   window: ComparisonWindow;
   latestGw: number;
   onChange: (w: ComparisonWindow) => void;
+  /** "gw": the window only picks which changes to list (each is counted in its own gameweek). */
+  span?: Span;
 }
 
 /** Comparison Window: two overlapping range inputs (from / to) plus quick presets. */
-export function WindowControl({ window: w, latestGw, onChange }: Props) {
+export function WindowControl({ window: w, latestGw, onChange, span = "season" }: Props) {
   const max = latestGw;
   const pct = (gw: number) => (max <= 1 ? 0 : ((gw - 1) / (max - 1)) * 100);
   const presets: { label: string; w: ComparisonWindow }[] = [
@@ -21,7 +24,7 @@ export function WindowControl({ window: w, latestGw, onChange }: Props) {
     <div className="window">
       <div className="window__head">
         <span className="ctl__label" id="window-label">
-          Comparison window
+          {span === "gw" ? "Changes made in" : "Comparison window"}
         </span>
         <output className="window__value">
           GW{w.from}

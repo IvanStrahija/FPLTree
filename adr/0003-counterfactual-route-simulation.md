@@ -87,6 +87,10 @@ lifetime.
   The window only changes **which GW points are summed** for Route totals and Route Deltas.
 - Routes whose Decision lies outside the window are hidden by default. A branch that diverged
   before the window still affects its points inside it, so an option shows those routes too.
+- **GW / Season span** (2026-12-13, owner request). A simpler, per-branch window for the Story view
+  and Analyst. **Season** (default) scores each branch from its Decision GW to the latest finished
+  GW, the behaviour so far. **GW** scores each branch only in the GW its Decision was made
+  (`[startGw, startGw]`), which answers "did that move pay off that week?". URL: `&span=gw`.
 
 ### 3. Lineup on a counterfactual squad: slot inheritance
 
@@ -148,6 +152,25 @@ For each route and finished GW:
    reverted decision) and the route's pre-Free-Hit squad is restored next GW; **Wildcard** → reverting a
    wildcard means "none of that week's transfers happened".
 4. Route GW points = Σ(points × multiplier over the scoring XI) − hits.
+
+### 4a. Lenses: Best Captain and Best 11 (2026-12-13)
+
+A Lens re-scores a Route GW with **the same squad** and hindsight picks. It never creates a Route,
+never changes squads, bank, FTs or hits, and never affects reconciliation (§7). The simulator stores
+each GW's lens results (`RouteGameweek.lens`); the UI swaps them in with `applyLens`.
+
+- **Best Captain**: the armband goes to the top scorer among the players who actually scored that GW
+  (the XI after auto-subs; all 15 on Bench Boost). ×3 on Triple Captain.
+- **Best 11**: the scoring XI is the best valid formation (exactly 1 GK, ≥3 DEF, ≥2 MID, ≥1 FWD,
+  from `rules.formation`) out of the 15, with no auto-subs. The manager's real captaincy rule still
+  applies (captain if in that XI and played, else vice-captain, else nobody), and the XI is chosen to
+  maximise points including that bonus. On Bench Boost all 15 already score, so it changes nothing.
+- **Both**: the best XI by raw points with the armband on its top scorer: the most a squad could
+  have scored that GW.
+- A lens applies to every Route, the Actual Route included, so Route Deltas compare like with like
+  (lens vs lens). That strips captaincy and bench luck out of a transfer's verdict. The gap between the
+  lensed and real Actual Route is "points left on the table".
+- Hits are unchanged: lensed net = lensed gross − hits.
 
 ### 5. Free transfers and hits are recomputed per route
 

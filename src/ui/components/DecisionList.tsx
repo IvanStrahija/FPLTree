@@ -17,6 +17,7 @@ const KIND: Record<Decision["kind"], string> = { transfer: "Transfer", "transfer
 export function DecisionList({ view }: { view: TreeView }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "follow-slot", dir: -1 });
   const { data, window: w } = view;
+  const gwOnly = view.span === "gw";
   const phone = usePhone();
 
   const all = useMemo<Row[]>(
@@ -120,8 +121,9 @@ export function DecisionList({ view }: { view: TreeView }) {
   const verdict = (r: Row) => {
     const d = (r.byPolicy["follow-slot"] ?? r.byPolicy.freeze)?.delta;
     if (d === undefined) return "";
-    if (d > 0) return `Cost you ${d}`;
-    if (d < 0) return `Earned you ${Math.abs(d)}`;
+    const when = gwOnly ? ` in GW${r.decision.gameweek}` : "";
+    if (d > 0) return `Cost you ${d}${when}`;
+    if (d < 0) return `Earned you ${Math.abs(d)}${when}`;
     return "No difference";
   };
 
@@ -133,7 +135,11 @@ export function DecisionList({ view }: { view: TreeView }) {
             Decisions, ranked
           </h2>
           <p className="panel__sub">
-            Route Delta if you hadn&rsquo;t made each decision (GW{w.from}&ndash;{w.to}).{" "}
+            {gwOnly ? (
+              <>Points difference in the gameweek of each decision, if you hadn&rsquo;t made it (decisions from GW{w.from}&ndash;{w.to}).</>
+            ) : (
+              <>Route Delta if you hadn&rsquo;t made each decision (GW{w.from}&ndash;{w.to}).</>
+            )}{" "}
             <b className="delta delta--up">&#9650; positive</b> = skipping it would have scored more, so it cost you.
             {hidden > 0 && ` ${hidden} decision${hidden > 1 ? "s" : ""} outside the window not shown.`}
           </p>

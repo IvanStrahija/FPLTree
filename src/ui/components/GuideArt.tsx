@@ -1,6 +1,6 @@
 // Small inline illustrations for the "How to use" guide. Plain SVG in the app's palette: no images, nothing external.
 
-export type ArtKind = "id" | "trunk-m" | "arrows" | "open" | "pills" | "card" | "trunk-d" | "branches-d" | "nav-d" | "analyst";
+export type ArtKind = "id" | "trunk-m" | "arrows" | "open" | "pills" | "card" | "trunk-d" | "branches-d" | "nav-d" | "analyst" | "span" | "lens";
 
 const line = "var(--line-2)";
 const up = "var(--up)";
@@ -193,6 +193,50 @@ export function GuideArt({ kind }: { kind: ArtKind }) {
           {[56, 62, 68].map((y, i) => (
             <rect key={y} x="10" y={y - 3} width={[70, 50, 32][i]} height="3.6" rx="1.8" fill={i === 0 ? down : up} opacity="0.65" />
           ))}
+        </>
+      )}
+      {kind === "span" && (
+        <>
+          <rect x="14" y="8" width="84" height="20" rx="10" fill="#0d1913" stroke={line} />
+          <rect x="18" y="11" width="38" height="14" rx="7" fill="none" />
+          <text x="37" y="21.5" textAnchor="middle" fontSize="8" fontWeight="700" fill={muted}>
+            Season
+          </text>
+          <rect x="58" y="11" width="36" height="14" rx="7" fill={chalk} />
+          <text x="76" y="21.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#14201a">
+            GW
+          </text>
+          <rect x="10" y="40" width="92" height="22" rx="6" fill="#17291f" stroke={down} strokeDasharray="3 2.5" />
+          <text x="18" y="54.5" fontSize="10" fontWeight="800" fill={down} fontFamily="var(--mono)">
+            −5
+          </text>
+          <text x="40" y="54" fontSize="7.5" fill={chalk}>
+            in GW4 only
+          </text>
+        </>
+      )}
+      {kind === "lens" && (
+        <>
+          <rect x="6" y="6" width="48" height="16" rx="8" fill={accent} />
+          <text x="30" y="16.8" textAnchor="middle" fontSize="7" fontWeight="700" fill="#14201a">
+            Best Captain
+          </text>
+          <rect x="58" y="6" width="48" height="16" rx="8" fill={accent} />
+          <text x="82" y="16.8" textAnchor="middle" fontSize="7" fontWeight="700" fill="#14201a">
+            Best 11
+          </text>
+          {[22, 44, 66, 88].map((cx, i) => (
+            <circle key={cx} cx={cx} cy="46" r="7" fill={i === 1 ? "#e8efe6" : "#4a6a58"} opacity={i === 1 ? 1 : 0.8} />
+          ))}
+          <circle cx="40" cy="38" r="3.6" fill="none" stroke={muted} strokeDasharray="1.5 1.5" />
+          <path d="M42 36 C 54 28, 70 28, 82 36" stroke={accent} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeDasharray="2.5 2.5" />
+          <circle cx="88" cy="38" r="3.8" fill={accent} />
+          <text x="88" y="40.2" textAnchor="middle" fontSize="5" fontWeight="800" fill="#14201a">
+            C
+          </text>
+          <text x="56" y="66" textAnchor="middle" fontSize="7.5" fill={accent} fontFamily="var(--mono)">
+            +163 points scored
+          </text>
         </>
       )}
     </svg>

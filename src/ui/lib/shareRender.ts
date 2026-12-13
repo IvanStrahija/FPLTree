@@ -3,7 +3,7 @@
 import type { TreeData } from "../model";
 import { MINUS } from "./format";
 import { cardTeamName } from "./shareHighlights";
-import type { GlyphBranch, Highlight, ShareModel } from "./shareHighlights";
+import type { GlyphBranch, Highlight, LensTotal, ShareModel } from "./shareHighlights";
 
 export type ShareFormat = "landscape" | "portrait";
 
@@ -212,7 +212,49 @@ function highlightCard(ctx: CanvasRenderingContext2D, kind: "regret" | "best", h
   ctx.fillText(fit(ctx, kind === "regret" ? `\u25B2 ${h.value}` : `\u2713 ${h.value}`, w - pad * 2), x + pad, y + hh - 22 * s);
 }
 
-export async function renderShareCard(data: TreeData, model: ShareModel, opts: { format: ShareFormat; hideName: boolean }): Promise<Blob> {
+/**
+ * The hindsight gains: two small lime chips, "With best captain +72 pts" (gain only, no total). Secondary to the big real total, and worded
+ * "With ..." so they never read as the real score. Shrinks its text to fit `maxW`.
+ */
+function lensChips(ctx: CanvasRenderingContext2D, lenses: LensTotal[], x: number, y: number, maxW: number, s: number) {
+  const gap = 12 * s;
+  let k = 1;
+  const measure = (f: number) =>
+    lenses.map((l) => {
+      ctx.font = `600 ${18 * s * f}px ${BODY}`;
+      const a = ctx.measureText(`With ${l.label.toLowerCase()} `).width;
+      const gain = `${l.gain >= 0 ? "+" : MINUS}${Math.abs(l.gain)} pts`;
+      ctx.font = `700 ${20 * s * f}px ${MONO}`;
+      const b = ctx.measureText(gain).width;
+      return { a, b, gain, w: a + b + 28 * s * f };
+    });
+  let m = measure(k);
+  while (k > 0.6 && m.reduce((t, i) => t + i.w, 0) + gap * (lenses.length - 1) > maxW) m = measure((k -= 0.04));
+  const h = 38 * s * k;
+  let cx = x;
+  lenses.forEach((l, i) => {
+    const it = m[i];
+    roundRect(ctx, cx, y, it.w, h, h / 2);
+    ctx.fillStyle = "rgba(198,243,106,0.1)";
+    ctx.fill();
+    ctx.lineWidth = 1.6 * s;
+    ctx.strokeStyle = "rgba(198,243,106,0.6)";
+    ctx.stroke();
+    const base = y + h / 2 + 7 * s * k;
+    let tx = cx + 14 * s * k;
+    ctx.textAlign = "left";
+    ctx.fillStyle = C.muted;
+    ctx.font = `600 ${18 * s * k}px ${BODY}`;
+    ctx.fillText(`With ${l.label.toLowerCase()} `, tx, base);
+    tx += it.a;
+    ctx.fillStyle = C.accent;
+    ctx.font = `700 ${20 * s * k}px ${MONO}`;
+    ctx.fillText(it.gain, tx, base);
+    cx += it.w + gap;
+  });
+}
+
+export async function renderShareCard(data: TreeData, model: ShareModel, opts: { format: ShareFormat; hideName: boolean; hideHindsight?: boolean }): Promise<Blob> {
   await ensureFonts();
   const { w: W, h: H } = SHARE_SIZE[opts.format];
   const canvas = document.createElement("canvas");
@@ -254,11 +296,11 @@ export async function renderShareCard(data: TreeData, model: ShareModel, opts: {
     // total
     ctx.fillStyle = C.chalk;
     ctx.font = `800 172px ${DISPLAY}`;
-    ctx.fillText(String(model.total), pad - 4, 352);
+    ctx.fillText(String(model.total), pad - 4, 332);
     const tw = ctx.measureText(String(model.total)).width;
     ctx.fillStyle = C.muted;
     ctx.font = `700 46px ${DISPLAY}`;
-    ctx.fillText("pts", pad + tw + 12, 352);
+    ctx.fillText("pts", pad + tw + 12, 332);
     // glyph panel
     roundRect(ctx, 640, 104, 504, 262, 26);
     ctx.fillStyle = C.panel;
@@ -267,9 +309,10 @@ export async function renderShareCard(data: TreeData, model: ShareModel, opts: {
     ctx.strokeStyle = C.line;
     ctx.stroke();
     glyph(ctx, model.glyph, model.latestGw, 640, 104, 504, 262, 1);
+    if (!opts.hideHindsight) lensChips(ctx, model.lenses, pad, 352, 566, 1);
     // highlights
-    const cy = 392;
-    const ch = 152;
+    const cy = 404;
+    const ch = 146;
     if (model.empty) {
       roundRect(ctx, pad, cy, W - pad * 2, ch, 22);
       ctx.fillStyle = C.panel;
@@ -306,18 +349,19 @@ export async function renderShareCard(data: TreeData, model: ShareModel, opts: {
     ctx.fillText(sub, pad, 280);
     ctx.fillStyle = C.chalk;
     ctx.font = `800 290px ${DISPLAY}`;
-    ctx.fillText(String(model.total), pad - 8, 540);
+    ctx.fillText(String(model.total), pad - 8, 530);
     const tw = ctx.measureText(String(model.total)).width;
     ctx.fillStyle = C.muted;
     ctx.font = `700 66px ${DISPLAY}`;
-    ctx.fillText("pts", pad + tw + 16, 540);
-    roundRect(ctx, pad, 584, W - pad * 2, 330, 30);
+    ctx.fillText("pts", pad + tw + 16, 530);
+    if (!opts.hideHindsight) lensChips(ctx, model.lenses, pad, 556, W - pad * 2, 1.5);
+    roundRect(ctx, pad, 630, W - pad * 2, 290, 30);
     ctx.fillStyle = C.panel;
     ctx.fill();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = C.line;
     ctx.stroke();
-    glyph(ctx, model.glyph, model.latestGw, pad, 584, W - pad * 2, 330, 1.25);
+    glyph(ctx, model.glyph, model.latestGw, pad, 630, W - pad * 2, 290, 1.15);
     if (model.empty) {
       roundRect(ctx, pad, 940, W - pad * 2, 220, 26);
       ctx.fillStyle = C.panel;

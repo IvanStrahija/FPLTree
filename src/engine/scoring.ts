@@ -106,6 +106,7 @@ export function scoreLineup(
       points,
       autoSubbedIn: subbedIn.has(p.player),
       autoSubbedOut: subbedOut.has(p.player),
+      position: posOf(p.player),
     };
   });
   lineup.sort((a, b) => a.slot - b.slot);

@@ -72,9 +72,10 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
 
   /** Scale and position so `rect` (world px) fills the viewport with `pad` around it. */
   const fitRect = useCallback(
-    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number; safeBottom?: number; anchorY?: number } = {}) => {
+    (rect: Rect, opts: { pad?: number; maxK?: number; minK?: number; animate?: boolean; align?: "center" | "left"; safeRight?: number; safeBottom?: number; safeTop?: number; anchorY?: number } = {}) => {
       const { w: fullW, h: fullH } = size();
-      const h = fullH - (opts.safeBottom ?? 0); // and clear of the zoom dock / hint pill along the bottom
+      const top = opts.safeTop ?? 0; // clear of the floating GW strip along the top
+      const h = fullH - (opts.safeBottom ?? 0) - top; // and clear of the zoom dock / hint pill along the bottom
       const w = fullW - (opts.safeRight ?? 0); // keep clear of the floating controls
       const pad = opts.pad ?? 48;
       const natural = Math.min((w - pad * 2) / rect.w, (h - pad * 2) / rect.h);
@@ -83,7 +84,7 @@ export function usePanZoom(options: { onStep?: (dir: -1 | 1) => void } = {}) {
       const x = opts.align === "left" || natural < K_MIN ? pad - rect.x * k : w / 2 - (rect.x + rect.w / 2) * k;
       // If it can't fit at the smallest zoom, keep `anchorY` (the trunk) in the middle rather than the rect's centre.
       const cy = natural < (opts.minK ?? K_MIN) && opts.anchorY !== undefined ? opts.anchorY : rect.y + rect.h / 2;
-      const y = h / 2 - cy * k;
+      const y = top + h / 2 - cy * k;
       set({ k, x, y }, opts.animate ?? true);
     },
     [set],

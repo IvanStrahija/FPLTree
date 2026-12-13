@@ -12,6 +12,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
   const model = useMemo(() => shareModel(data), [data]);
   const [format, setFormat] = useState<ShareFormat>("landscape");
   const [hideName, setHideName] = useState(false);
+  const [hideHindsight, setHideHindsight] = useState(false);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -23,7 +24,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
     let live = true;
     setBlob(null);
     setFailed(false);
-    renderShareCard(data, model, { format, hideName })
+    renderShareCard(data, model, { format, hideName, hideHindsight })
       .then((b) => {
         if (!live) return;
         if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -36,7 +37,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
     return () => {
       live = false;
     };
-  }, [data, model, format, hideName]);
+  }, [data, model, format, hideName, hideHindsight]);
   useEffect(
     () => () => {
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -103,6 +104,10 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
             <input type="checkbox" checked={hideName} onChange={(e) => setHideName(e.target.checked)} />
             <span>Hide team name</span>
           </label>
+          <label className="check">
+            <input type="checkbox" checked={hideHindsight} onChange={(e) => setHideHindsight(e.target.checked)} />
+            <span>Hide hindsight points</span>
+          </label>
         </div>
 
         <div className={`share__preview share__preview--${format}`} style={{ aspectRatio: `${w} / ${h}` }}>
@@ -126,7 +131,7 @@ export function ShareModal({ data, onClose }: { data: TreeData; onClose: () => v
           </button>
         </div>
         <p className={`share__status${status?.kind === "error" ? " is-error" : ""}`} role="status" aria-live="polite">
-          {status?.text ?? "The card always sums up your whole season through the latest GW."}
+          {status?.text ?? "The card always sums up your whole season through the latest GW. Best captain and Best 11 show how many more points your real squad would have scored with hindsight picks."}
         </p>
       </div>
     </Modal>

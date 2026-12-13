@@ -631,3 +631,139 @@
     border-radius: var(--r-lg) 0 0 var(--r-lg);
   }
 }
+
+/* GW / Season: the row above the Analyst numbers, and the GW-mode chart */
+.modes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.modes .spantoggle .seg__btn {
+  min-width: 70px;
+  justify-content: center;
+}
+.modes__note {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gwdot {
+  cursor: pointer;
+  outline: none;
+}
+.gwdot__stem {
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+.gwdot__dot {
+  stroke: var(--bg);
+  stroke-width: 2;
+  transition: r 0.12s;
+}
+.gwdot--up .gwdot__dot {
+  fill: var(--up);
+}
+.gwdot--up .gwdot__stem {
+  stroke: var(--up);
+}
+.gwdot--down .gwdot__dot {
+  fill: var(--down);
+}
+.gwdot--down .gwdot__stem {
+  stroke: var(--down);
+}
+.gwdot--flat .gwdot__dot {
+  fill: var(--muted);
+}
+.gwdot--flat .gwdot__stem {
+  stroke: var(--muted);
+}
+.gwdot:focus-visible .gwdot__dot {
+  stroke: var(--chalk);
+}
+@media (max-width: 720px) {
+  .modes {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .modes .spantoggle .seg__btn {
+    min-height: 40px;
+  }
+  .modes__note {
+    flex: 1 1 160px;
+    font-size: 12.5px;
+  }
+}
+
+/* Hindsight lenses: Best Captain / Best 11 toggles and the "points scored" note */
+.lenses {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.lensbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.lensbtn i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1.5px solid currentColor;
+  display: inline-block;
+}
+.lensbtn:hover {
+  color: var(--chalk);
+}
+.lensbtn.is-on {
+  color: #14201a;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.lensbtn.is-on i {
+  background: #14201a;
+  border-color: #14201a;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.lensnote {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.story__lenses {
+  flex: 1 0 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.story__lenses .lensbtn {
+  min-height: 36px;
+}
+@media (max-width: 720px) {
+  .modes .lenses {
+    flex: 1 0 100%;
+  }
+  .modes .lensbtn {
+    min-height: 40px;
+  }
+}
+.pill--lens {
+  background: rgba(198, 243, 106, 0.12);
+  border: 1px solid rgba(198, 243, 106, 0.5);
+  color: var(--accent);
+}

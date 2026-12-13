@@ -43,6 +43,26 @@ export const GUIDE: Record<Mode, Step[]> = {
       ),
     },
     {
+      art: "span",
+      title: "Season or GW.",
+      body: (
+        <>
+          <strong>Season</strong> counts each what-if from the change to the latest gameweek. <strong>GW</strong> counts only the gameweek you made it, so you
+          see whether the move paid off that week.
+        </>
+      ),
+    },
+    {
+      art: "lens",
+      title: "Best Captain and Best 11.",
+      body: (
+        <>
+          Turn these on to re-score your season with hindsight: the armband on your top scorer, or your best 11 in a legal formation. Every branch is
+          re-scored the same way, and you&rsquo;ll see how many more points you&rsquo;d have scored. Both also sit at the top of <strong>Branches</strong>.
+        </>
+      ),
+    },
+    {
       art: "open",
       title: "Open a branch.",
       body: (
@@ -88,6 +108,26 @@ export const GUIDE: Record<Mode, Step[]> = {
       art: "branches-d",
       title: "Branches.",
       body: "Blue branches above the line would have scored more; orange ones below would have scored less. Click a dashed card to open that route, and fork again from inside it.",
+    },
+    {
+      art: "span",
+      title: "Season or GW.",
+      body: (
+        <>
+          <strong>Season</strong> counts each what-if from the change to the latest gameweek. <strong>GW</strong> counts only the gameweek you made it, so you
+          see whether the move paid off that week.
+        </>
+      ),
+    },
+    {
+      art: "lens",
+      title: "Best Captain and Best 11.",
+      body: (
+        <>
+          Turn these on to re-score your season with hindsight: the armband on your top scorer, or your best 11 in a legal formation. Every branch is
+          re-scored the same way, and you&rsquo;ll see how many more points you&rsquo;d have scored. Both also sit at the top of <strong>Branches</strong>.
+        </>
+      ),
     },
     {
       art: "nav-d",

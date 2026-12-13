@@ -45,6 +45,10 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
           <strong>Branches overlap.</strong> Each is a separate what-if, so don&apos;t add them up.
         </li>
       </ul>
+      <p>
+        Best Captain and Best 11 don&apos;t change your squad, transfers or hits. They only re-pick the captain or the 11 that score, for your real
+        season and every branch alike.
+      </p>
       <p>Want to undo more than one decision? Open a branch and fork it again.</p>
     </Modal>
   );

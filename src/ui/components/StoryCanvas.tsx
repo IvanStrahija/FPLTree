@@ -7,6 +7,7 @@ import type { CardPos } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
 import { useForkTree } from "../hooks/useForkTree";
 import { toneOf } from "../lib/format";
+import { lensSummary } from "../lib/lensUi";
 import { BranchesDrawer } from "./BranchesDrawer";
 import { GwStrip } from "./GwStrip";
 import { Minimap } from "./Minimap";
@@ -63,8 +64,9 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     (animate: boolean) => {
       const narrow = (viewportRef.current?.clientWidth ?? 1000) < 600;
       fitRect(
-        { x: layoutRef.current.trunkCards[0].x, y: -TRUNK_H / 2, w: TRUNK_W, h: TRUNK_H },
-        { pad: narrow ? 18 : 64, maxK: 1, align: "left", animate, safeRight: safeRight(), safeBottom: safeBottom() },
+        // (includes the "Your season" heading above the card, and stays below the GW strip and its lens note)
+        { x: layoutRef.current.trunkCards[0].x, y: -TRUNK_H / 2 - 60, w: TRUNK_W, h: TRUNK_H + 60 },
+        { pad: narrow ? 18 : 40, maxK: 1, align: "left", animate, safeRight: safeRight(), safeBottom: safeBottom(), safeTop: narrow ? 0 : 108 },
       );
     },
     [fitRect, viewportRef, safeRight, safeBottom],
@@ -75,7 +77,7 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
     (g: number, animate: boolean) => {
       const l = layoutRef.current;
       const idx = columnIndexForGw(l.columns.map((c) => c.seg), g);
-      fitRect(focusRectFor(l, idx), { pad: 36, maxK: 1, minK: 0.42, anchorY: 0, animate, safeRight: safeRight(), safeBottom: safeBottom() });
+      fitRect(focusRectFor(l, idx), { pad: 36, maxK: 1, minK: 0.42, anchorY: 0, animate, safeTop: (viewportRef.current?.clientWidth ?? 1000) > 700 ? 100 : 0, safeRight: safeRight(), safeBottom: safeBottom() });
     },
     [fitRect, safeRight, safeBottom],
   );
@@ -256,7 +258,7 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
               onOpen={openTrunkCard}
             />
           ))}
-          <ResultCard data={data} layout={layout} />
+          <ResultCard data={data} layout={layout} lens={view.lens} realTotal={view.realData.actual.total} />
 
           {layout.notes.map((n) => (
             <OverlapNoteView key={n.key} x={n.x} y={n.y} count={n.count} />
@@ -296,11 +298,20 @@ export function StoryCanvas({ view, gw, onGw }: Props) {
         onPick={(g) => onGw(g)}
         onStep={(d) => stepRef.current(d)}
         onBranches={() => setBranchesOpen(true)}
+        span={view.span}
+        onSpan={view.setSpan}
+        lens={view.lens}
+        onLens={view.setLens}
+        lensNote={lensSummary(view.lens, view.lensGain)}
       />
       <Minimap layout={layout} subscribe={subscribe} getView={getView} getSize={getSize} onCenter={(w) => panToWorld(w, false)} />
       {branchesOpen && (
         <BranchesDrawer
           nodes={roots}
+          span={view.span}
+          latestGw={data.latestGw}
+          lensRoutes={view.lensRoutes}
+          onLens={(id) => view.setLens(id === "captain" ? { ...view.lens, bestCaptain: !view.lens.bestCaptain } : { ...view.lens, best11: !view.lens.best11 })}
           open={expanded}
           onPick={pick}
           onCollapseAll={() => {

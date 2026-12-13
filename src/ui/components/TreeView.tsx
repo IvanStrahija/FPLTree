@@ -163,8 +163,8 @@ export function TreeView({ view }: { view: TreeViewState }) {
             Actual
           </text>
           <text className="trunk__total" x={labelX} y={trunkY + 15}>
-            {view.actualTotal}
-            <tspan className="muted"> pts</tspan>
+            {view.span === "gw" ? "per GW" : view.actualTotal}
+            {view.span === "season" && <tspan className="muted"> pts</tspan>}
           </text>
         </svg>
       </div>
@@ -221,7 +221,7 @@ function BranchShape({ p, layout, view }: { p: PlacedBranch; layout: ReturnType<
       role="button"
       tabIndex={0}
       aria-pressed={isSel}
-      aria-label={`${b.title}, ${branchSubtitle(b)}: ${total} points, ${fmtDelta(delta)} versus actual`}
+      aria-label={`${b.title}, ${branchSubtitle(b)}: ${total} points${view.span === "gw" ? ` in GW${b.startGw}` : ""}, ${fmtDelta(delta)} versus actual`}
       onPointerEnter={() => view.setHover(b.id)}
       onPointerLeave={() => view.setHover(null)}
       onFocus={() => view.setHover(b.id)}

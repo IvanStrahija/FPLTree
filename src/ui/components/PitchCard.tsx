@@ -74,8 +74,9 @@ export const PitchCard = memo(function PitchCard({ data, seg, actualSquad, route
       data={data}
       points={p.points}
       mult={p.multiplier}
-      captain={first.captain === p.player}
-      vice={first.viceCaptain === p.player}
+      captain={(first.lensApplied ? first.effectiveCaptain : first.captain) === p.player}
+      // under a lens the vice means nothing, except Best 11 alone where the real C/V rule still applies
+      vice={(!first.lensApplied || first.lensApplied === "xi") && first.viceCaptain === p.player}
       isNew={actualSquad ? !actualSquad.has(p.player) && first.squad.includes(p.player) : false}
     />
   );

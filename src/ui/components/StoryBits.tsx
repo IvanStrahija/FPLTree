@@ -2,6 +2,9 @@ import type { KeyboardEvent } from "react";
 import type { TreeData } from "../model";
 import { fmtDelta, fmtNum, toneGlyph, toneOf } from "../lib/format";
 import { hasKnockOns, laterSummary } from "../lib/knockons";
+import { spanBaseName, spanTail } from "../lib/spanText";
+import { lensPhrase } from "../lib/lensUi";
+import type { LensChoice } from "../lib/lens";
 import type { StoryItem } from "../lib/story";
 import type { Bubble, BranchLayout, CanvasLayout } from "../lib/canvasLayout";
 import type { ForkNode } from "../lib/forks";
@@ -99,6 +102,8 @@ export function Blocked({ node, inline }: { node: ForkNode; inline?: boolean }) 
 export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: BranchLayout; data: TreeData; hovered: boolean; dim: boolean; onToggle: () => void; onHover: (on: boolean) => void }) {
   const tone = toneOf(b.delta);
   const { x, y, w, h } = b.ghost;
+  const gwOnly = b.node.span === "gw";
+  const inGw = gwOnly ? ` in GW${b.node.startGw}` : "";
   return (
     <button
       type="button"
@@ -107,16 +112,32 @@ export function GhostCard({ b, data, hovered, dim, onToggle, onHover }: { b: Bra
       onClick={onToggle}
       onPointerEnter={() => onHover(true)}
       onPointerLeave={() => onHover(false)}
-      aria-label={`${b.node.label}: ${fmtDelta(b.delta)} points ${b.depth > 0 ? "vs this branch" : `by GW${data.latestGw}`}. Show the route`}
+      aria-label={`${b.node.label}: ${fmtDelta(b.delta)} points ${b.depth > 0 ? `vs this branch${inGw}` : spanTail(b.node.span, b.node.startGw, data.latestGw)}. Show the route`}
     >
       {b.node.from && <span className="gc__from">from: {b.node.from}</span>}
       <span className="gc__q">{b.node.label}</span>
       <span className="gc__delta">
         <i aria-hidden>{toneGlyph(tone)}</i>{" "}
-        {b.depth > 0 ? (b.delta === 0 ? "Same as this branch" : `${fmtDelta(b.delta)} vs this branch`) : b.delta === 0 ? "Same result" : `${fmtDelta(b.delta)} pts`}
+        {b.depth > 0
+          ? b.delta === 0
+            ? `Same as this branch${inGw}`
+            : `${fmtDelta(b.delta)} vs this branch${inGw}`
+          : b.delta === 0
+            ? `Same result${inGw}`
+            : `${fmtDelta(b.delta)} pts${inGw}`}
       </span>
       <span className="gc__sub">
-        {b.depth > 0 ? (
+        {gwOnly ? (
+          b.depth > 0 ? (
+            <>
+              {fmtDelta(b.deltaSeason)} vs your GW{b.node.startGw} &middot; scores {fmtNum(b.node.spanTotal)}
+            </>
+          ) : (
+            <>
+              GW{b.node.startGw}: {fmtNum(b.node.spanTotal)} vs your {fmtNum(b.node.spanBase)}
+            </>
+          )
+        ) : b.depth > 0 ? (
           <>
             {fmtDelta(b.deltaSeason)} vs your season &middot; ends on {fmtNum(b.total)}
           </>
@@ -148,9 +169,12 @@ export function BranchLabel({ b, data, dim, onToggle, onHover }: { b: BranchLayo
         {b.node.from && <span className="bl__from">from: {b.node.from}</span>}
         <b>{b.node.label}</b>
         <span className={`delta delta--${tone}`}>
-          {toneGlyph(tone)} {b.depth > 0 ? `${fmtDelta(b.delta)} vs this branch` : `${fmtDelta(b.delta)} pts by GW${data.latestGw}`}
+          {toneGlyph(tone)}{" "}
+          {b.depth > 0
+            ? `${fmtDelta(b.delta)} vs this branch${b.node.span === "gw" ? ` in GW${b.node.startGw}` : ""}`
+            : `${fmtDelta(b.delta)} pts ${spanTail(b.node.span, b.node.startGw, data.latestGw)}`}
         </span>
-        {b.depth > 0 && <small className="bl__season">{fmtDelta(b.deltaSeason)} vs your season</small>}
+        {b.depth > 0 && <small className="bl__season">{fmtDelta(b.deltaSeason)} vs {spanBaseName(b.node.span, b.node.startGw)}</small>}
         <button type="button" onClick={onToggle} aria-label="Collapse this branch">
           Collapse &times;
         </button>
@@ -185,22 +209,31 @@ export function EndTag({ x, y, b, data, dim }: { x: number; y: number; b: Branch
       <b>{fmtNum(b.total)} pts</b>
       <em className={`delta delta--${tone}`}>
         {toneGlyph(tone)} {fmtDelta(b.delta)}
+        {b.node.span === "gw" && ` in GW${b.node.startGw}`}
       </em>
     </div>
   );
 }
 
-export function ResultCard({ data, layout }: { data: TreeData; layout: CanvasLayout }) {
+export function ResultCard({ data, layout, lens, realTotal }: { data: TreeData; layout: CanvasLayout; lens: LensChoice; realTotal: number }) {
   const r = layout.result;
+  const phrase = lensPhrase(lens);
   return (
-    <section className="rc" style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
-      <span className="rc__eyebrow">Where you ended</span>
+    <section className={`rc${phrase ? " rc--lens" : ""}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
+      <span className="rc__eyebrow">{phrase ? "Where you'd have ended" : "Where you ended"}</span>
       <b className="rc__total">{fmtNum(data.actual.total)}</b>
       <span className="rc__unit">points after GW{data.latestGw}</span>
-      <p>
-        This is what you actually scored, after hits. The branches on the right show where each &ldquo;what if&rdquo; would have
-        left you.
-      </p>
+      {phrase ? (
+        <p>
+          If you&rsquo;d picked {phrase} every week. You actually scored <b>{fmtNum(realTotal)}</b>. The branches on the right show where each
+          &ldquo;what if&rdquo; would have left you with the same hindsight picks.
+        </p>
+      ) : (
+        <p>
+          This is what you actually scored, after hits. The branches on the right show where each &ldquo;what if&rdquo; would have
+          left you.
+        </p>
+      )}
     </section>
   );
 }
@@ -223,7 +256,11 @@ export function EndingsList({
   return (
     <section className="el" style={{ left: l.x, top: l.y, width: l.w, minHeight: l.h }}>
       <h3>If you&rsquo;d done it differently</h3>
-      <p>How each route ended, by GW{data.latestGw}. Pick one to follow it.</p>
+      <p>
+        {layout.branches[0]?.node.span === "gw"
+          ? "How each change did in the gameweek it was made. Pick one to follow it."
+          : `How each route ended, by GW${data.latestGw}. Pick one to follow it.`}
+      </p>
       <ul>
         {rows.map((b) => {
           const tone = toneOf(b.delta);

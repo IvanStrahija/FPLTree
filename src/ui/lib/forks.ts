@@ -11,6 +11,10 @@ import type { Branch } from "./routes";
 import { knockOns } from "./knockons";
 import type { KnockOns } from "./knockons";
 import { branchQuestion } from "./story";
+import { applyLens } from "./lens";
+import type { LensChoice } from "./lens";
+import { gwWindow, windowDelta, windowTotal } from "./window";
+import type { Span } from "./window";
 
 /** One route drawn on the canvas: a first-level branch off the trunk, or a fork off another branch. */
 export interface ForkNode {
@@ -28,10 +32,16 @@ export interface ForkNode {
   decision: Decision;
   /** "If you'd kept X" / "If you'd also kept X". */
   label: string;
-  /** Total points vs the Actual Route over the whole season so far. */
+  /** What the deltas and `spanTotal` count: the whole stretch from the decision on, or just its own gameweek. */
+  span: Span;
+  /** Points vs the Actual Route: over the season so far ("season"), or in the GW of the decision only ("gw"). */
   deltaSeason: number;
-  /** Total points vs the parent branch (same as deltaSeason for a first-level branch). */
+  /** Points vs the parent branch, same span (same as deltaSeason for a first-level branch). */
   deltaParent: number;
+  /** This route's own points over the span (its season total, or its GW points). */
+  spanTotal: number;
+  /** The Actual Route's points over the same span. */
+  spanBase: number;
   /** First GW from which this route is its parent again, or null if it never rejoins. */
   mergeGw: GameweekId | null;
   /** Later real transfers this route could not repeat (not enough money, 4th player from a club, ...). */
@@ -138,10 +148,23 @@ export function groupIdentical(nodes: ForkNode[], parent: Route, data: TreeData)
   return out;
 }
 
-export function rootNodes(data: TreeData, branches: Branch[]): ForkNode[] {
+/** Points of `route` and of `base` over the span of a decision made in `gw`, and the gap between them. */
+function spanned(route: Route, base: Route, gw: GameweekId, span: Span) {
+  if (span === "gw") {
+    const w = gwWindow(gw);
+    return { total: windowTotal(route, w), base: windowTotal(base, w), delta: windowDelta(route, base, w) };
+  }
+  return { total: route.total, base: base.total, delta: route.total - base.total };
+}
+
+export function rootNodes(data: TreeData, branches: Branch[], span: Span = "season"): ForkNode[] {
   const nodes = branches.filter(isCanvasBranch).map((b): ForkNode => {
-    const delta = b.route.total - data.actual.total;
+    const s = spanned(b.route, data.actual, b.startGw, span);
+    const delta = s.delta;
     return {
+      span,
+      spanTotal: s.total,
+      spanBase: s.base,
       id: b.id,
       route: b.route,
       branch: b,
@@ -162,9 +185,11 @@ export function rootNodes(data: TreeData, branches: Branch[]): ForkNode[] {
 }
 
 /** The forks available on an expanded node, each simulated (memoised) with the Decision also reverted. */
-export function childForks(data: TreeData, parent: ForkNode): ForkNode[] {
+export function childForks(data: TreeData, parent: ForkNode, span: Span = parent.span, lens?: LensChoice): ForkNode[] {
   const nodes = forkableDecisions(parent.route, data.decisions, parent.startGw, parent.mergeGw).map((d): ForkNode => {
-    const route = routeFor(data.snapshot, forkKey(parent.route.key, d.id));
+    const real = routeFor(data.snapshot, forkKey(parent.route.key, d.id));
+    // (under a lens the fork is re-scored like every other route)
+    const route = lens ? applyLens(real, lens) : real;
     const decisions = route.key.reverted.flatMap((id) => data.decisions.filter((x) => x.id === id));
     const mergeGw = mergeGwBetween(route, parent.route);
     const branch: Branch = {
@@ -178,6 +203,8 @@ export function childForks(data: TreeData, parent: ForkNode): ForkNode[] {
       title: decisions.map((x) => describeDecision(x, data)).join(" + "),
       short: decisions.map((x) => describeDecision(x, data, true)).join(" + "),
     };
+    const vsActual = spanned(route, data.actual, d.gameweek, span);
+    const vsParent = spanned(route, parent.route, d.gameweek, span);
     return {
       id: branch.id,
       route,
@@ -187,8 +214,11 @@ export function childForks(data: TreeData, parent: ForkNode): ForkNode[] {
       startGw: d.gameweek,
       decision: d,
       label: forkLabel(d, parent.route, data, true),
-      deltaSeason: route.total - data.actual.total,
-      deltaParent: route.total - parent.route.total,
+      span,
+      spanTotal: vsActual.total,
+      spanBase: vsActual.base,
+      deltaSeason: vsActual.delta,
+      deltaParent: vsParent.delta,
       mergeGw,
       blocked: knockOns(route, parent.route, d.gameweek, data),
       aliases: [],

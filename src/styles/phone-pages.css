@@ -1,5 +1,6 @@
 /* ---------- phones: the Analyst page and the landing page ---------- */
-.sitenav__phone {
+.sitenav__phone,
+.sitenav__phonehow {
   display: none;
 }
 .chart__legend {
@@ -102,6 +103,20 @@
   }
   .sitenav__phone {
     display: block;
+  }
+  /* "How to use" is the visible header link on phones, so the menu doesn't repeat it */
+  .sitenav .sitenav__phonehow {
+    display: inline-block;
+    color: var(--chalk);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .sitenav__pop .sitenav__narrow.sitenav__nophone {
+    display: none;
+  }
+  .landing__nav .landing__demo {
+    display: none;
   }
 
   .layout__main {

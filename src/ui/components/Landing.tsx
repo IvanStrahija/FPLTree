@@ -39,10 +39,11 @@ export function Landing({ initial = "", notice = null, onSubmit }: Props) {
       <header className="landing__top">
         <BrandMark />
         <div className="landing__nav">
-          <a className="landing__link" href="?demo=1">
+          {/* phones: this link moves into the "···" menu and "How to use" takes its place */}
+          <a className="landing__link landing__demo" href="?demo=1">
             See a demo season
           </a>
-          <SiteNav />
+          <SiteNav demoLink />
         </div>
       </header>
 

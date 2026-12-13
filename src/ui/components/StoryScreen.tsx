@@ -6,7 +6,11 @@ import { GwDetail } from "./GwDetail";
 import { NoDecisions } from "./States";
 import { StoryCanvas } from "./StoryCanvas";
 import { VerticalStory } from "./VerticalStory";
+import { spanCaption } from "../lib/spanText";
 import { ShareButton } from "./ShareButton";
+import { LensNote, LensToggles } from "./LensToggles";
+import { SpanFloat } from "./SpanFloat";
+import { lensSummary } from "../lib/lensUi";
 import { SiteNav } from "./SiteNav";
 import { ViewToggle } from "./ViewToggle";
 import type { AppView } from "./ViewToggle";
@@ -16,6 +20,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
   const view = useTreeView(data);
   const phone = usePhone();
   const { manager } = data;
+  const lensNote = lensSummary(view.lens, view.lensGain);
   return (
     <div className={`story${phone ? " story--phone" : ""}`}>
       <header className="story__bar">
@@ -45,6 +50,16 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
             </span>
           </div>
           <ViewToggle view="story" onChange={onView} />
+          {/* the mode switches: Season / GW now; the Best captain and Best 11 lenses join them in this row */}
+          <div className="story__modes">
+            <p className="story__modes-note" aria-live="polite">
+              {spanCaption(view.span, data.latestGw)}
+            </p>
+            <div className="story__lenses">
+              <LensToggles lens={view.lens} onChange={view.setLens} />
+              {lensNote && <LensNote text={lensNote} />}
+            </div>
+          </div>
         </div>
       )}
       {phone ? <VerticalStory view={view} gw={gw} onGw={onGw} /> : <StoryCanvas view={view} gw={gw} onGw={onGw} />}
@@ -53,6 +68,7 @@ export function StoryScreen({ data, gw, onGw, onHome, onView }: { data: TreeData
           <NoDecisions />
         </div>
       )}
+      {phone && <SpanFloat span={view.span} latestGw={data.latestGw} onChange={view.setSpan} />}
       <GwDetail view={view} />
     </div>
   );
